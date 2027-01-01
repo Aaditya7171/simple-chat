@@ -4,6 +4,7 @@ import { sendError } from '../middleware/api.js'
 import { requireSession } from '../middleware/session.js'
 import { Conversation } from '../models/Conversation.js'
 import { User, publicProfile } from '../models/User.js'
+import { getMessageHistory } from './messageHistory.js'
 
 async function openConversation(firstUserId, secondUserId) {
   const participants = [firstUserId, secondUserId].sort()
@@ -37,6 +38,7 @@ export function createConversationsRouter(jwtSecret) {
     next()
   })
   router.use(requireSession(jwtSecret))
+  router.get('/:id/messages', getMessageHistory)
 
   router.get('/', async (req, res) => {
     const conversations = await Conversation.find({ participants: req.user._id })
