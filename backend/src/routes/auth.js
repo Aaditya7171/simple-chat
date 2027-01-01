@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit'
 import jwt from 'jsonwebtoken'
 import { sendError } from '../middleware/api.js'
 import { requireSession, SESSION_COOKIE } from '../middleware/session.js'
-import { EMAIL_PATTERN, MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, User } from '../models/User.js'
+import { EMAIL_PATTERN, MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, User, publicProfile } from '../models/User.js'
 
 function readCredentials(body) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
@@ -16,10 +16,6 @@ function readCredentials(body) {
     return { error: 'Enter a password of up to 72 UTF-8 bytes.' }
   }
   return { email, password }
-}
-
-function publicProfile(user) {
-  return { id: user.id, name: user.name, email: user.email }
 }
 
 export function createAuthRouter({ jwtSecret, sessionSeconds, bcryptRounds, nodeEnv }) {

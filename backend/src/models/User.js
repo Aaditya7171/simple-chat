@@ -20,3 +20,7 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 export const User = mongoose.model('User', userSchema)
+
+export function publicProfile(user) {
+  return { id: user.id, name: user.name, email: user.email }
+}
