@@ -1,40 +1,51 @@
 import { useState } from 'react'
-import { requestJson } from './lib/api.js'
+import { useSession } from './context/SessionContext.jsx'
+import AuthPage from './pages/AuthPage.jsx'
 
-export default function App() {
-  const [checking, setChecking] = useState(false)
-  const [status, setStatus] = useState('')
+function Account() {
+  const { user, signOut } = useSession()
+  const [signingOut, setSigningOut] = useState(false)
+  const [error, setError] = useState('')
 
-  async function checkConnection() {
-    setChecking(true)
-    setStatus('')
+  async function handleSignOut() {
+    setSigningOut(true)
+    setError('')
     try {
-      await requestJson('/api/auth/me')
-      setStatus('Backend connected. Session active.')
-    } catch (error) {
-      if (error.status === 401 && error.code === 'UNAUTHENTICATED') {
-        setStatus('Backend connected. No active session.')
-      } else {
-        setStatus('Could not connect to the backend.')
-      }
+      await signOut()
+    } catch {
+      setError('Could not sign out. Try again.')
     } finally {
-      setChecking(false)
+      setSigningOut(false)
     }
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-white px-6 py-12 text-center text-black">
-      <div>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Simple Chat</h1>
-        <button
-          type="button"
-          className="mt-8 min-h-11 rounded-md bg-blue-700 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
-          onClick={checkConnection}
-          disabled={checking}
-        >
-          {checking ? 'Checking connection' : 'Check connection'}
-        </button>
-        <p className="mt-4 min-h-6 text-sm" role="status">{status}</p>
+    <section aria-labelledby="account-title">
+      <h1 id="account-title" className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
+        {user.name}
+      </h1>
+      <p className="mt-2 break-words text-sm">{user.email}</p>
+      <button
+        className="mt-8 min-h-11 rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+        type="button"
+        onClick={handleSignOut}
+        disabled={signingOut}
+      >
+        {signingOut ? 'Signing out' : 'Sign out'}
+      </button>
+      {error && <p className="mt-3 text-sm" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+export default function App() {
+  const { user, loading } = useSession()
+
+  return (
+    <main className="grid min-h-dvh place-items-center bg-white px-6 py-10 text-black">
+      <div className="w-full max-w-sm">
+        <p className="mb-3 text-sm font-semibold text-blue-700">Simple Chat</p>
+        {loading ? <p role="status">Checking your session</p> : user ? <Account /> : <AuthPage />}
       </div>
     </main>
   )

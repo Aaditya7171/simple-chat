@@ -1,5 +1,10 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import { SessionProvider } from './context/SessionContext.jsx'
 import './index.css'
 
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(
+  <SessionProvider>
+    <App />
+  </SessionProvider>
+)
