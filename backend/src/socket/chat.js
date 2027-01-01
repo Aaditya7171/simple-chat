@@ -5,14 +5,12 @@ import { Conversation } from '../models/Conversation.js'
 import { MAX_CLIENT_ID_LENGTH, MAX_CONTENT_LENGTH } from '../models/Message.js'
 import { User } from '../models/User.js'
 import { saveMessage } from '../services/messages.js'
+import { createPresence, userRoom } from './presence.js'
+import { registerTyping } from './typing.js'
 
 const MAX_TIMEOUT_MS = 2_147_483_647
 const SEND_INTERVAL_MS = 10000
 const SEND_LIMIT = 20
-
-function userRoom(userId) {
-  return 'user:' + userId
-}
 
 function sessionRoom(sessionId) {
   return 'session:' + sessionId
@@ -42,6 +40,7 @@ function disconnectAtExpiry(socket, expiresAt) {
 }
 
 export function registerChatSockets(io, jwtSecret) {
+  const presence = createPresence(io)
   const sendCounts = new Map()
 
   function allowSend(userId) {
@@ -78,7 +77,9 @@ export function registerChatSockets(io, jwtSecret) {
       socket.disconnect(true)
       return
     }
-    socket.join([userRoom(senderId), sessionRoom(session.id)])
+    socket.join(sessionRoom(session.id))
+    presence.track(socket, senderId)
+    const stopTyping = registerTyping(socket, session)
     disconnectAtExpiry(socket, session.expiresAt)
 
     socket.on('message:send', async (...args) => {
@@ -126,6 +127,7 @@ export function registerChatSockets(io, jwtSecret) {
 
         acknowledge({ ok: true, message: saved.message })
         if (saved.created) {
+          stopTyping(saved.message.conversationId)
           socket.to([userRoom(senderId), userRoom(receiverId)]).emit('message:new', saved.message)
         }
       } catch {
@@ -135,5 +137,8 @@ export function registerChatSockets(io, jwtSecret) {
     })
   })
 
-  return (sessionId) => io.in(sessionRoom(sessionId)).disconnectSockets(true)
+  return {
+    disconnectSession: (sessionId) => io.in(sessionRoom(sessionId)).disconnectSockets(true),
+    isUserOnline: presence.isUserOnline
+  }
 }

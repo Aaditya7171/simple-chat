@@ -21,12 +21,12 @@ export function createChatServer(config) {
   })
 
   io.engine.use(cookieParser())
-  const disconnectSession = registerChatSockets(io, config.jwtSecret)
+  const { disconnectSession, isUserOnline } = registerChatSockets(io, config.jwtSecret)
 
   app.disable('x-powered-by')
   app.use('/api', checkOrigin(config.clientOrigin), express.json(), cookieParser())
   app.use('/api/auth', createAuthRouter(config, disconnectSession))
-  app.use('/api/users', createUsersRouter(config.jwtSecret))
+  app.use('/api/users', createUsersRouter(config.jwtSecret, isUserOnline))
   app.use('/api/conversations', createConversationsRouter(config.jwtSecret))
   app.use('/api', apiNotFound)
   app.use('/api', apiErrors)

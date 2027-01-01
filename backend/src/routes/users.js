@@ -4,7 +4,7 @@ import { sendError } from '../middleware/api.js'
 import { requireSession } from '../middleware/session.js'
 import { MAX_EMAIL_LENGTH, User, publicProfile } from '../models/User.js'
 
-export function createUsersRouter(jwtSecret) {
+export function createUsersRouter(jwtSecret, isUserOnline) {
   const router = Router()
 
   router.use((_req, res, next) => {
@@ -42,7 +42,10 @@ export function createUsersRouter(jwtSecret) {
       return sendError(res, 404, 'USER_NOT_FOUND', 'This user could not be found.')
     }
 
-    res.json({ ok: true, user: { ...publicProfile(user), lastSeen: user.lastSeen ?? null } })
+    res.json({
+      ok: true,
+      user: { ...publicProfile(user), online: isUserOnline(user.id), lastSeen: user.lastSeen ?? null }
+    })
   })
 
   return router
