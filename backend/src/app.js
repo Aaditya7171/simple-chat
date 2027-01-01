@@ -4,6 +4,7 @@ import express from 'express'
 import { Server } from 'socket.io'
 import { apiErrors, apiNotFound, checkOrigin } from './middleware/api.js'
 import { createAuthRouter } from './routes/auth.js'
+import { createConversationsRouter } from './routes/conversations.js'
 import { createUsersRouter } from './routes/users.js'
 
 export function createChatServer(config) {
@@ -12,6 +13,7 @@ export function createChatServer(config) {
   app.use('/api', checkOrigin(config.clientOrigin), express.json(), cookieParser())
   app.use('/api/auth', createAuthRouter(config))
   app.use('/api/users', createUsersRouter(config.jwtSecret))
+  app.use('/api/conversations', createConversationsRouter(config.jwtSecret))
 
   app.use('/api', apiNotFound)
   app.use('/api', apiErrors)

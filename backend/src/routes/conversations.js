@@ -1,0 +1,68 @@
+import { Router } from 'express'
+import mongoose from 'mongoose'
+import { sendError } from '../middleware/api.js'
+import { requireSession } from '../middleware/session.js'
+import { Conversation } from '../models/Conversation.js'
+import { User, publicProfile } from '../models/User.js'
+
+async function openConversation(firstUserId, secondUserId) {
+  const participants = [firstUserId, secondUserId].sort()
+  const participantKey = participants.join(':')
+  const existing = await Conversation.findOne({ participantKey })
+  if (existing) return existing
+
+  try {
+    return await Conversation.create({ participants, participantKey })
+  } catch (error) {
+    if (error.code !== 11000) throw error
+    return Conversation.findOne({ participantKey }).orFail()
+  }
+}
+
+function conversationResponse(conversation) {
+  return {
+    id: conversation.id,
+    participants: conversation.participants.map(publicProfile),
+    lastMessage: conversation.lastMessage ?? null,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt
+  }
+}
+
+export function createConversationsRouter(jwtSecret) {
+  const router = Router()
+
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+  router.use(requireSession(jwtSecret))
+
+  router.get('/', async (req, res) => {
+    const conversations = await Conversation.find({ participants: req.user._id })
+      .sort({ updatedAt: -1, _id: -1 })
+      .populate('participants', 'name email')
+    res.json({ ok: true, conversations: conversations.map(conversationResponse) })
+  })
+
+  router.post('/', async (req, res) => {
+    const userId = req.body?.userId
+    if (typeof userId !== 'string' || !mongoose.isObjectIdOrHexString(userId)) {
+      return sendError(res, 400, 'INVALID_USER_ID', 'Enter a valid user ID.')
+    }
+    if (userId.toLowerCase() === req.user.id) {
+      return sendError(res, 400, 'SELF_CONVERSATION', 'Choose another user to start a conversation.')
+    }
+
+    const peer = await User.findById(userId).select('_id')
+    if (!peer) {
+      return sendError(res, 404, 'USER_NOT_FOUND', 'This user could not be found.')
+    }
+
+    const conversation = await openConversation(req.user.id, peer.id)
+    await conversation.populate('participants', 'name email')
+    res.json({ ok: true, conversation: conversationResponse(conversation) })
+  })
+
+  return router
+}
