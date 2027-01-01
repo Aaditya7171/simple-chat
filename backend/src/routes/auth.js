@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcrypt'
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import jwt from 'jsonwebtoken'
 import { sendError } from '../middleware/api.js'
-import { requireSession, SESSION_COOKIE } from '../middleware/session.js'
+import { requireSession, revokeSession, SESSION_COOKIE } from '../middleware/session.js'
 import { EMAIL_PATTERN, MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, User, publicProfile } from '../models/User.js'
 
 function readCredentials(body) {
@@ -18,7 +19,7 @@ function readCredentials(body) {
   return { email, password }
 }
 
-export function createAuthRouter({ jwtSecret, sessionSeconds, bcryptRounds, nodeEnv }) {
+export function createAuthRouter({ jwtSecret, sessionSeconds, bcryptRounds, nodeEnv }, disconnectSession) {
   const router = Router()
   const authenticate = requireSession(jwtSecret)
   const cookieOptions = {
@@ -39,7 +40,8 @@ export function createAuthRouter({ jwtSecret, sessionSeconds, bcryptRounds, node
   function sendSession(res, user, status) {
     const token = jwt.sign({ sub: user.id }, jwtSecret, {
       algorithm: 'HS256',
-      expiresIn: sessionSeconds
+      expiresIn: sessionSeconds,
+      jwtid: randomUUID()
     })
     res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: sessionSeconds * 1000 })
     return res.status(status).json({ ok: true, user: publicProfile(user) })
@@ -85,7 +87,9 @@ export function createAuthRouter({ jwtSecret, sessionSeconds, bcryptRounds, node
     res.json({ ok: true, user: publicProfile(req.user) })
   })
 
-  router.post('/logout', authenticate, (_req, res) => {
+  router.post('/logout', authenticate, (req, res) => {
+    revokeSession(req.session)
+    disconnectSession(req.session.id)
     res.clearCookie(SESSION_COOKIE, cookieOptions)
     res.json({ ok: true })
   })

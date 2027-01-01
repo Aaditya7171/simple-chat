@@ -1,11 +1,14 @@
 import mongoose from 'mongoose'
 
+export const MAX_CONTENT_LENGTH = 4000
+export const MAX_CLIENT_ID_LENGTH = 128
+
 const messageSchema = new mongoose.Schema({
   conversationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Conversation', required: true },
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   receiverId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  clientMessageId: { type: String, required: true, trim: true },
-  content: { type: String, required: true, trim: true },
+  clientMessageId: { type: String, required: true, trim: true, maxlength: MAX_CLIENT_ID_LENGTH },
+  content: { type: String, required: true, trim: true, maxlength: MAX_CONTENT_LENGTH },
   deliveredAt: { type: Date, default: null },
   readAt: { type: Date, default: null }
 }, { timestamps: true })

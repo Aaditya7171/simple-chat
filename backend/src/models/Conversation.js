@@ -10,7 +10,8 @@ const conversationSchema = new mongoose.Schema({
     }
   },
   participantKey: { type: String, required: true, unique: true },
-  lastMessage: { type: mongoose.Schema.Types.ObjectId, ref: 'Message', default: null }
+  lastMessage: { type: mongoose.Schema.Types.ObjectId, ref: 'Message', default: null },
+  lastMessageAt: { type: Date, default: null }
 }, { timestamps: true })
 
 conversationSchema.index({ participants: 1, updatedAt: -1 })

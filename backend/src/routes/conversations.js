@@ -6,6 +6,11 @@ import { Conversation } from '../models/Conversation.js'
 import { User, publicProfile } from '../models/User.js'
 import { getMessageHistory } from './messageHistory.js'
 
+const conversationDetails = [
+  { path: 'participants', select: 'name email' },
+  { path: 'lastMessage', select: 'senderId content createdAt' }
+]
+
 async function openConversation(firstUserId, secondUserId) {
   const participants = [firstUserId, secondUserId].sort()
   const participantKey = participants.join(':')
@@ -21,10 +26,16 @@ async function openConversation(firstUserId, secondUserId) {
 }
 
 function conversationResponse(conversation) {
+  const { lastMessage } = conversation
   return {
     id: conversation.id,
     participants: conversation.participants.map(publicProfile),
-    lastMessage: conversation.lastMessage ?? null,
+    lastMessage: lastMessage ? {
+      id: lastMessage.id,
+      senderId: lastMessage.senderId.toString(),
+      content: lastMessage.content,
+      createdAt: lastMessage.createdAt
+    } : null,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt
   }
@@ -43,7 +54,7 @@ export function createConversationsRouter(jwtSecret) {
   router.get('/', async (req, res) => {
     const conversations = await Conversation.find({ participants: req.user._id })
       .sort({ updatedAt: -1, _id: -1 })
-      .populate('participants', 'name email')
+      .populate(conversationDetails)
     res.json({ ok: true, conversations: conversations.map(conversationResponse) })
   })
 
@@ -62,7 +73,7 @@ export function createConversationsRouter(jwtSecret) {
     }
 
     const conversation = await openConversation(req.user.id, peer.id)
-    await conversation.populate('participants', 'name email')
+    await conversation.populate(conversationDetails)
     res.json({ ok: true, conversation: conversationResponse(conversation) })
   })
 

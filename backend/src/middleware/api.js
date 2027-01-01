@@ -1,7 +1,11 @@
 const readOnlyMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
+export function errorResponse(code, message) {
+  return { ok: false, error: { code, message } }
+}
+
 export function sendError(res, status, code, message) {
-  return res.status(status).json({ ok: false, error: { code, message } })
+  return res.status(status).json(errorResponse(code, message))
 }
 
 export function checkOrigin(clientOrigin) {
