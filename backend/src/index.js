@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import mongoose from 'mongoose'
 import { createChatServer } from './app.js'
 import { readConfig } from './config.js'
+import { User } from './models/User.js'
 
 async function start() {
   let config
@@ -15,13 +16,15 @@ async function start() {
 
   try {
     await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 5000 })
+    await User.init()
   } catch (error) {
     if (error.syscall === 'querySrv' || error.syscall === 'queryTxt') {
       console.error('MongoDB DNS lookup failed. Check the DNS server used by Node and the host in MONGODB_URI.')
     } else {
-      console.error(`MongoDB connection failed (${error.name}). Check MONGODB_URI and database access.`)
+      console.error(`MongoDB setup failed (${error.name}). Check MONGODB_URI and database access.`)
     }
     process.exitCode = 1
+    await mongoose.disconnect()
     return
   }
 

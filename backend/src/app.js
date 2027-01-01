@@ -3,11 +3,13 @@ import cookieParser from 'cookie-parser'
 import express from 'express'
 import { Server } from 'socket.io'
 import { apiErrors, apiNotFound, checkOrigin } from './middleware/api.js'
+import { createAuthRouter } from './routes/auth.js'
 
-export function createChatServer({ clientOrigin }) {
+export function createChatServer(config) {
   const app = express()
   app.disable('x-powered-by')
-  app.use('/api', checkOrigin(clientOrigin), express.json(), cookieParser())
+  app.use('/api', checkOrigin(config.clientOrigin), express.json(), cookieParser())
+  app.use('/api/auth', createAuthRouter(config))
 
   app.use('/api', apiNotFound)
   app.use('/api', apiErrors)
@@ -16,7 +18,7 @@ export function createChatServer({ clientOrigin }) {
   const io = new Server(server, {
     allowRequest(req, done) {
       const { origin, upgrade } = req.headers
-      const allowed = origin === clientOrigin || (origin === undefined && upgrade === undefined)
+      const allowed = origin === config.clientOrigin || (origin === undefined && upgrade === undefined)
       done(null, allowed)
     }
   })

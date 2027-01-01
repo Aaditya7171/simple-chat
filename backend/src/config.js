@@ -1,3 +1,5 @@
+const secondsPerUnit = { s: 1, m: 60, h: 3600, d: 86400 }
+
 export function readConfig(env) {
   const port = Number(env.PORT ?? 5000)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -20,9 +22,24 @@ export function readConfig(env) {
     throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://.')
   }
 
-  if (!env.JWT_SECRET?.trim()) {
+  const jwtSecret = env.JWT_SECRET
+  if (!jwtSecret?.trim()) {
     throw new Error('JWT_SECRET is required. Set a generated secret in the backend environment.')
   }
 
-  return { port, clientOrigin, mongoUri }
+  const duration = /^([1-9]\d*)([smhd])?$/.exec(env.JWT_EXPIRES_IN ?? '1d')
+  if (!duration) {
+    throw new Error('JWT_EXPIRES_IN must be positive seconds or a duration such as 30m or 1d.')
+  }
+  const sessionSeconds = Number(duration[1]) * secondsPerUnit[duration[2] ?? 's']
+  if (!Number.isSafeInteger(sessionSeconds * 1000)) {
+    throw new Error('JWT_EXPIRES_IN is too large.')
+  }
+
+  const bcryptRounds = Number(env.BCRYPT_SALT_ROUNDS ?? 12)
+  if (!Number.isInteger(bcryptRounds) || bcryptRounds < 10 || bcryptRounds > 15) {
+    throw new Error('BCRYPT_SALT_ROUNDS must be an integer from 10 through 15.')
+  }
+
+  return { port, clientOrigin, mongoUri, nodeEnv, jwtSecret, sessionSeconds, bcryptRounds }
 }

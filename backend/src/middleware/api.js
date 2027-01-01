@@ -1,6 +1,6 @@
 const readOnlyMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
-function sendError(res, status, code, message) {
+export function sendError(res, status, code, message) {
   return res.status(status).json({ ok: false, error: { code, message } })
 }
 
