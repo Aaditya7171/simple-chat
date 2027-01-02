@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSession } from './context/SessionContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
-import PeoplePage from './pages/PeoplePage.jsx'
+import ChatPage from './pages/ChatPage.jsx'
 
 function Account() {
   const { user, signOut } = useSession()
@@ -22,7 +22,7 @@ function Account() {
 
   return (
     <main className="min-h-dvh bg-white px-6 py-8 text-black sm:py-12">
-      <div className="mx-auto w-full max-w-lg">
+      <div className="mx-auto w-full max-w-6xl">
         <header className="flex items-center justify-between gap-4 border-b border-black/15 pb-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-blue-700">Simple Chat</p>
@@ -38,7 +38,7 @@ function Account() {
           </button>
         </header>
         {error && <p className="mt-3 text-sm" role="alert">{error}</p>}
-        <PeoplePage />
+        <ChatPage />
       </div>
     </main>
   )

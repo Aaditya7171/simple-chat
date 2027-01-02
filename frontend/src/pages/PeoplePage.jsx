@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../context/SessionContext.jsx'
 import { requestJson } from '../lib/api.js'
 
-function Profile({ userId, goBack }) {
+function Profile({ userId, goBack, openChat, opening }) {
   const { clearSession } = useSession()
   const [profile, setProfile] = useState(null)
   const [error, setError] = useState('')
+  const [openError, setOpenError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -28,12 +29,22 @@ function Profile({ userId, goBack }) {
     return () => controller.abort()
   }, [userId, clearSession])
 
+  async function handleOpenChat() {
+    setOpenError('')
+    try {
+      await openChat(userId)
+    } catch (error) {
+      setOpenError(error.code ? error.message : 'Could not open this chat. Try again.')
+    }
+  }
+
   return (
     <section className="mt-6" aria-labelledby="profile-title">
       <button
         className="min-h-11 text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
         type="button"
         onClick={goBack}
+        disabled={opening}
       >
         Back to people
       </button>
@@ -48,13 +59,22 @@ function Profile({ userId, goBack }) {
           <p className={profile.online ? 'font-medium text-blue-700' : ''}>
             {profile.online ? 'Online' : 'Offline'}
           </p>
+          <button
+            className="mt-4 min-h-11 rounded-md bg-blue-700 px-4 font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+            type="button"
+            onClick={handleOpenChat}
+            disabled={opening}
+          >
+            {opening ? 'Opening chat' : 'Open chat'}
+          </button>
+          {openError && <p role="alert">{openError}</p>}
         </div>
       )}
     </section>
   )
 }
 
-export default function PeoplePage() {
+export default function PeoplePage({ openChat, opening }) {
   const { clearSession } = useSession()
   const [search, setSearch] = useState('')
   const [people, setPeople] = useState(null)
@@ -94,7 +114,14 @@ export default function PeoplePage() {
   }
 
   if (selectedUserId) {
-    return <Profile userId={selectedUserId} goBack={() => setSelectedUserId(null)} />
+    return (
+      <Profile
+        userId={selectedUserId}
+        goBack={() => setSelectedUserId(null)}
+        openChat={openChat}
+        opening={opening}
+      />
+    )
   }
 
   return (

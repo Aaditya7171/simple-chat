@@ -12,10 +12,11 @@ export async function requestJson(path, options) {
   return data
 }
 
-export function postJson(path, body) {
+export function postJson(path, body, { signal } = {}) {
   return requestJson(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal
   })
 }
