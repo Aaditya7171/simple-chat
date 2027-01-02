@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import MessageHistory from '../components/MessageHistory.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { postJson, requestJson } from '../lib/api.js'
 import PeoplePage from './PeoplePage.jsx'
@@ -156,7 +157,7 @@ export default function ChatPage() {
               </h1>
               {activePerson && <p className="mt-2 wrap-break-word text-sm">{activePerson.email}</p>}
             </div>
-            {!activeChat.lastMessage && <p className="mt-5 text-sm">No messages yet.</p>}
+            <MessageHistory key={activeChat.id} conversationId={activeChat.id} userId={user.id} />
           </section>
         )}
         {view === 'chats' && <p className="mt-8 text-sm">Select a chat or open People to start one.</p>}
