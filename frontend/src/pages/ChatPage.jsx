@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import MessageComposer from '../components/MessageComposer.jsx'
 import MessageHistory from '../components/MessageHistory.jsx'
 import { useSession } from '../context/SessionContext.jsx'
+import { useSocket } from '../context/SocketContext.jsx'
 import { postJson, requestJson } from '../lib/api.js'
+import { mergeMessages } from '../lib/messages.js'
 import PeoplePage from './PeoplePage.jsx'
 
 const timestamp = new Intl.DateTimeFormat(undefined, {
@@ -12,6 +15,7 @@ const timestamp = new Intl.DateTimeFormat(undefined, {
 })
 
 const navigationClass = 'min-h-11 text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60'
+const emptyMessages = []
 
 function otherParticipant(chat, userId) {
   return chat.participants.find(person => person.id !== userId)
@@ -21,7 +25,8 @@ function mergeChats(current, incoming) {
   const byId = new Map(current.map(chat => [chat.id, chat]))
   for (const chat of incoming) {
     const previous = byId.get(chat.id)
-    if (!previous || chat.updatedAt >= previous.updatedAt) {
+    if (!previous || chat.updatedAt > previous.updatedAt ||
+        (chat.updatedAt === previous.updatedAt && (chat.lastMessage?.id ?? '') >= (previous.lastMessage?.id ?? ''))) {
       byId.set(chat.id, chat)
     }
   }
@@ -58,7 +63,9 @@ function ChatList({ chats, userId, activeId, selectChat, opening }) {
 
 export default function ChatPage() {
   const { user, clearSession } = useSession()
+  const { socket } = useSocket()
   const [chats, setChats] = useState([])
+  const [liveMessages, setLiveMessages] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [view, setView] = useState('chats')
@@ -68,31 +75,83 @@ export default function ChatPage() {
   const activeChat = view === 'chat' ? chats.find(chat => chat.id === activeId) : null
   const activePerson = activeChat ? otherParticipant(activeChat, user.id) : null
 
+  const loadChats = useCallback(async (signal) => {
+    if (!signal || signal.aborted) return
+    try {
+      const data = await requestJson('/api/conversations', { signal })
+      if (signal.aborted) return
+      setChats(current => mergeChats(current, data.conversations))
+      setError('')
+    } catch (error) {
+      if (signal.aborted) return
+      if (error.status === 401) clearSession()
+      else setError('Could not load chats. Try refreshing the page.')
+    } finally {
+      if (!signal.aborted) setLoading(false)
+    }
+  }, [clearSession])
+
   useEffect(() => {
     const controller = new AbortController()
     requests.current = controller
+    loadChats(controller.signal)
+    return () => controller.abort()
+  }, [loadChats])
 
-    async function loadChats() {
-      try {
-        const data = await requestJson('/api/conversations', { signal: controller.signal })
-        if (!controller.signal.aborted) {
-          setChats(current => mergeChats(current, data.conversations))
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return
-        if (error.status === 401) {
-          clearSession()
-        } else {
-          setError('Could not load chats. Try refreshing the page.')
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+  const rememberMessage = useCallback((message) => {
+    const { conversationId } = message
+    setLiveMessages(current => ({
+      ...current,
+      [conversationId]: mergeMessages(current[conversationId] ?? emptyMessages, [message])
+    }))
+    if (message.sendState) return
+
+    setChats(current => {
+      const chat = current.find(chat => chat.id === conversationId)
+      if (!chat) return current
+      return mergeChats(current, [{ ...chat, lastMessage: message, updatedAt: message.createdAt }])
+    })
+  }, [])
+
+  useEffect(() => {
+    function receiveMessage(message) {
+      rememberMessage(message)
+      if (!chats.some(chat => chat.id === message.conversationId)) {
+        loadChats(requests.current?.signal)
       }
     }
 
-    loadChats()
-    return () => controller.abort()
-  }, [clearSession])
+    socket.on('message:new', receiveMessage)
+    return () => socket.off('message:new', receiveMessage)
+  }, [socket, chats, loadChats, rememberMessage])
+
+  function sendMessage(conversationId, content) {
+    const signal = requests.current?.signal
+    if (!socket.connected || signal?.aborted) return false
+    const clientMessageId = crypto.randomUUID()
+    const payload = { conversationId, clientMessageId, content }
+    const pending = {
+      ...payload,
+      id: clientMessageId,
+      senderId: user.id,
+      createdAt: new Date().toISOString(),
+      sendState: 'Pending'
+    }
+    rememberMessage(pending)
+    socket.timeout(5000).emit('message:send', payload, (error, reply) => {
+      if (signal?.aborted) return
+      if (error) {
+        rememberMessage({ ...pending, sendState: 'Unconfirmed' })
+      } else if (reply?.ok) {
+        rememberMessage(reply.message)
+      } else if (reply?.error?.code === 'UNAUTHENTICATED') {
+        clearSession()
+      } else {
+        rememberMessage({ ...pending, sendState: reply?.error?.message ?? 'Could not send.' })
+      }
+    })
+    return true
+  }
 
   function selectChat(id) {
     setActiveId(id)
@@ -157,7 +216,14 @@ export default function ChatPage() {
               </h1>
               {activePerson && <p className="mt-2 wrap-break-word text-sm">{activePerson.email}</p>}
             </div>
-            <MessageHistory key={activeChat.id} conversationId={activeChat.id} userId={user.id} />
+            <div key={activeChat.id}>
+              <MessageHistory
+                conversationId={activeChat.id}
+                userId={user.id}
+                liveMessages={liveMessages[activeChat.id] ?? emptyMessages}
+              />
+              <MessageComposer onSend={content => sendMessage(activeChat.id, content)} />
+            </div>
           </section>
         )}
         {view === 'chats' && <p className="mt-8 text-sm">Select a chat or open People to start one.</p>}

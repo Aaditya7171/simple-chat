@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSession } from './context/SessionContext.jsx'
+import { SocketProvider } from './context/SocketContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
 
@@ -46,7 +47,13 @@ function Account() {
 
 export default function App() {
   const { user, loading } = useSession()
-  if (user) return <Account />
+  if (user) {
+    return (
+      <SocketProvider key={user.id}>
+        <Account />
+      </SocketProvider>
+    )
+  }
 
   return (
     <main className="grid min-h-dvh place-items-center bg-white px-6 py-10 text-black">
