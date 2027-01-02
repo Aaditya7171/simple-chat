@@ -8,7 +8,9 @@ const messageSchema = new mongoose.Schema({
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   receiverId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   clientMessageId: { type: String, required: true, trim: true, maxlength: MAX_CLIENT_ID_LENGTH },
-  content: { type: String, required: true, trim: true, maxlength: MAX_CONTENT_LENGTH },
+  content: { type: String, required() { return !this.deletedAt }, trim: true, maxlength: MAX_CONTENT_LENGTH },
+  deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  deletedAt: { type: Date, default: null },
   deliveredAt: { type: Date, default: null },
   readAt: { type: Date, default: null }
 }, { timestamps: true })
@@ -26,7 +28,8 @@ export function publicMessage(message) {
     senderId: message.senderId.toString(),
     receiverId: message.receiverId.toString(),
     clientMessageId: message.clientMessageId,
-    content: message.content,
+    content: message.deletedAt ? null : message.content,
+    deletedAt: message.deletedAt ?? null,
     deliveredAt: message.deliveredAt ?? null,
     readAt: message.readAt ?? null,
     createdAt: message.createdAt

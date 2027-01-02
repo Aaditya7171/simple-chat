@@ -41,7 +41,7 @@ export function registerReceipts(socket, session) {
     if (read) filter.conversationId = conversationId
 
     try {
-      let messages = await Message.find(filter).select(receiptFields)
+      let messages = await Message.find(filter).select(receiptFields + ' deletedAt deletedFor')
       if (messages.length !== ids.length) {
         return acknowledge(errorResponse('RECEIPT_ACCESS_DENIED', 'You can only confirm messages sent to you in this chat.'))
       }
@@ -49,6 +49,9 @@ export function registerReceipts(socket, session) {
         return acknowledge(errorResponse('UNAUTHENTICATED', 'Sign in to continue.'))
       }
 
+      filter.deletedAt = null
+      filter.deletedFor = { $ne: session.userId }
+      messages = messages.filter(message => !message.deletedAt && !message.deletedFor.includes(session.userId))
       const pending = messages.filter(message => !message.deliveredAt || (read && !message.readAt))
       const changedIds = new Set(pending.map(message => message.id))
       if (pending.length > 0) {

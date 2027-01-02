@@ -9,7 +9,7 @@ import { getMessageHistory } from './messageHistory.js'
 
 const conversationDetails = [
   { path: 'participants', select: 'name email' },
-  { path: 'lastMessage', select: 'senderId content createdAt' }
+  { path: 'lastMessage', select: 'senderId content createdAt deletedAt deletedFor' }
 ]
 
 async function openConversation(firstUserId, secondUserId) {
@@ -26,15 +26,20 @@ async function openConversation(firstUserId, secondUserId) {
   }
 }
 
-function conversationResponse(conversation) {
-  const { lastMessage } = conversation
+async function conversationResponse(conversation, userId) {
+  let { lastMessage } = conversation
+  if (lastMessage?.deletedFor.includes(userId)) {
+    lastMessage = await Message.findOne({ conversationId: conversation._id, deletedFor: { $ne: userId } })
+      .sort({ createdAt: -1, _id: -1 })
+  }
   return {
     id: conversation.id,
     participants: conversation.participants.map(publicProfile),
     lastMessage: lastMessage ? {
       id: lastMessage.id,
       senderId: lastMessage.senderId.toString(),
-      content: lastMessage.content,
+      content: lastMessage.deletedAt ? null : lastMessage.content,
+      deletedAt: lastMessage.deletedAt ?? null,
       createdAt: lastMessage.createdAt
     } : null,
     createdAt: conversation.createdAt,
@@ -52,7 +57,7 @@ export function createConversationsRouter(jwtSecret) {
   router.use(requireSession(jwtSecret))
   router.get('/unread-counts', async (req, res) => {
     const counts = await Message.aggregate([
-      { $match: { receiverId: req.user._id, readAt: null } },
+      { $match: { receiverId: req.user._id, readAt: null, deletedAt: null, deletedFor: { $ne: req.user._id } } },
       { $group: { _id: '$conversationId', count: { $sum: 1 } } }
     ])
     const unreadCounts = Object.fromEntries(counts.map(row => [row._id.toString(), row.count]))
@@ -65,7 +70,8 @@ export function createConversationsRouter(jwtSecret) {
     const conversations = await Conversation.find({ participants: req.user._id })
       .sort({ updatedAt: -1, _id: -1 })
       .populate(conversationDetails)
-    res.json({ ok: true, conversations: conversations.map(conversationResponse) })
+    const results = await Promise.all(conversations.map(chat => conversationResponse(chat, req.user._id)))
+    res.json({ ok: true, conversations: results })
   })
 
   router.post('/', async (req, res) => {
@@ -84,7 +90,7 @@ export function createConversationsRouter(jwtSecret) {
 
     const conversation = await openConversation(req.user.id, peer.id)
     await conversation.populate(conversationDetails)
-    res.json({ ok: true, conversation: conversationResponse(conversation) })
+    res.json({ ok: true, conversation: await conversationResponse(conversation, req.user._id) })
   })
 
   return router

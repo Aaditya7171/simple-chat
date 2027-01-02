@@ -35,11 +35,13 @@ export function useUnreadCounts() {
 
     refresh()
     socket.on('message:new', onMessage)
+    socket.on('message:deleted', scheduleRefresh)
     socket.on('unread:changed', scheduleRefresh)
     return () => {
       clearTimeout(timer)
       controller.abort()
       socket.off('message:new', onMessage)
+      socket.off('message:deleted', scheduleRefresh)
       socket.off('unread:changed', scheduleRefresh)
     }
   }, [socket, connectionVersion, user.id, clearSession])

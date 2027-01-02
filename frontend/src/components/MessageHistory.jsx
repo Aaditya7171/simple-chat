@@ -3,7 +3,8 @@ import { useSession } from '../context/SessionContext.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
 import { useVisibleReceipts } from '../hooks/useVisibleReceipts.js'
 import { requestJson } from '../lib/api.js'
-import { compareMessages, historyPath, mergeMessages, messageKey } from '../lib/messages.js'
+import { compareMessages, historyPath, mergeMessages, messageKey, messageText, visibleMessage } from '../lib/messages.js'
+import MessageMenu from './MessageMenu.jsx'
 
 const timestamp = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -21,15 +22,37 @@ function sendLabel(message) {
   return 'Sent'
 }
 
-function MessageBubble({ message, outgoing, unread, connected, onRetry }) {
+function MessageBubble({ message, userId, connected, onRetry, onMenu }) {
+  const outgoing = message.senderId === userId
+  const unread = !message.deletedAt && message.receiverId === userId && !message.readAt
+  const hold = useRef(null)
+
+  function cancelHold() {
+    clearTimeout(hold.current)
+  }
+
+  useEffect(() => cancelHold, [])
+
+  function startHold(event) {
+    if (event.pointerType === 'touch' && !message.sendState) {
+      hold.current = setTimeout(() => onMenu(message.id), 500)
+    }
+  }
+
   return (
-    <li className={outgoing ? 'flex justify-end' : 'flex justify-start'} data-unread-id={unread ? message.id : undefined}>
-      <div className={'min-w-0 max-w-[85%] rounded-lg px-3 py-2 ' + (outgoing ? 'bg-blue-700 text-white' : 'bg-black/5 text-black')}>
+    <li className={'group flex items-center ' + (outgoing ? 'flex-row-reverse' : '')} data-unread-id={unread ? message.id : undefined}>
+      <div
+        className={'min-w-0 max-w-[85%] rounded-lg px-3 py-2 ' + (outgoing ? 'bg-blue-700 text-white' : 'bg-black/5 text-black')}
+        onPointerDown={startHold}
+        onPointerUp={cancelHold}
+        onPointerCancel={cancelHold}
+        onPointerLeave={cancelHold}
+      >
         <span className="sr-only">{outgoing ? 'Sent message' : 'Received message'}</span>
-        <p className="wrap-anywhere whitespace-pre-wrap text-sm leading-6">{message.content}</p>
+        <p className={'wrap-anywhere whitespace-pre-wrap text-sm leading-6 ' + (message.deletedAt ? 'italic' : '')}>{messageText(message, userId)}</p>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs">
           <time dateTime={message.createdAt}>{timestamp.format(new Date(message.createdAt))}</time>
-          {outgoing && <span aria-live="polite">{sendLabel(message)}</span>}
+          {outgoing && !message.deletedAt && <span aria-live="polite">{sendLabel(message)}</span>}
           {outgoing && message.sendState === 'Unconfirmed' && (
             <button
               type="button"
@@ -42,14 +65,25 @@ function MessageBubble({ message, outgoing, unread, connected, onRetry }) {
           )}
         </div>
       </div>
+      {!message.sendState && (
+        <button
+          type="button"
+          aria-label="Message options"
+          className="size-11 shrink-0 rounded-md text-black/70 hover:bg-blue-50 pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={() => onMenu(message.id)}
+        >
+          &hellip;
+        </button>
+      )}
     </li>
   )
 }
 
-export default function MessageHistory({ conversationId, userId, liveMessages, statuses, confirmDelivered, confirmRead, onRetry }) {
+export default function MessageHistory({ conversationId, userId, liveMessages, deletions, statuses, confirmDelivered, confirmRead, onRetry }) {
   const { clearSession } = useSession()
   const { connected, connectionVersion } = useSocket()
   const [history, setHistory] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
   const [error, setError] = useState('')
   const [olderError, setOlderError] = useState('')
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -61,7 +95,9 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
   const requests = useRef(null)
   const historyRef = useRef(null)
   const messages = useMemo(() => (
-    mergeMessages(history?.messages ?? [], liveMessages).map(message => {
+    mergeMessages(history?.messages ?? [], liveMessages).map(item => {
+      const message = visibleMessage(item, deletions)
+      if (!message || message.deletedAt) return message
       const status = statuses[message.id]
       if (!status) return message
       return {
@@ -69,8 +105,9 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
         deliveredAt: message.deliveredAt ?? status.deliveredAt,
         readAt: message.readAt ?? status.readAt
       }
-    })
-  ), [history, liveMessages, statuses])
+    }).filter(Boolean)
+  ), [history, liveMessages, statuses, deletions])
+  const selected = selectedId && messages.find(message => message.id === selectedId)
 
   useVisibleReceipts({ paneRef, messages, connected, conversationId, confirmRead })
 
@@ -103,10 +140,10 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
           const anchor = paneRef.current?.querySelector('li')
           if (anchor) scrollMove.current = { anchor, top: anchor.getBoundingClientRect().top }
         }
-        setHistory(current => ({
-          messages: mergeMessages(current?.messages ?? [], refreshed),
+        setHistory({
+          messages: mergeMessages([], refreshed),
           nextCursor: before
-        }))
+        })
       } catch (error) {
         if (signal.aborted) return
         if (error.status === 401) clearSession()
@@ -131,7 +168,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
       pane.scrollTop += move.anchor.getBoundingClientRect().top - move.top
     }
     scrollMove.current = null
-  }, [history, liveMessages])
+  }, [history, liveMessages, deletions])
 
   useLayoutEffect(() => {
     const pane = paneRef.current
@@ -207,14 +244,15 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
             <MessageBubble
               key={messageKey(message)}
               message={message}
-              outgoing={message.senderId === userId}
+              userId={userId}
+              onMenu={setSelectedId}
               connected={connected}
               onRetry={onRetry}
-              unread={message.receiverId === userId && !message.readAt}
             />
           ))}
         </ul>
       )}
+      {selected && <MessageMenu message={selected} onClose={() => setSelectedId(null)} />}
     </div>
   )
 }

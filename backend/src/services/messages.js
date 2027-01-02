@@ -9,7 +9,8 @@ export async function saveMessage({ conversationId, senderId, receiverId, client
   } catch (error) {
     if (error.code !== 11000) throw error
     message = await Message.findOne({ senderId, clientMessageId }).orFail()
-    if (!message.conversationId.equals(conversationId) || message.content !== content) {
+    if (message.deletedAt || message.deletedFor.includes(senderId) ||
+        !message.conversationId.equals(conversationId) || message.content !== content) {
       return null
     }
     created = false

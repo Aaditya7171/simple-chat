@@ -53,10 +53,11 @@ export async function getMessageHistory(req, res) {
     return sendError(res, 403, 'CONVERSATION_ACCESS_DENIED', 'You are not a member of this conversation.')
   }
 
-  const filter = { conversationId: conversation._id }
+  const filter = { conversationId: conversation._id, deletedFor: { $ne: req.user._id } }
   if (pendingDelivery === 'true') {
     filter.receiverId = req.user._id
     filter.deliveredAt = null
+    filter.deletedAt = null
   }
   if (cursor) {
     filter.$or = [

@@ -424,3 +424,59 @@ test('login throttles repeated failed attempts', async () => {
   const limited = await login().expect(429)
   assert.equal(limited.body.error.code, 'LOGIN_RATE_LIMITED')
 })
+
+test('deletion respects ownership, tabs, previews, unread counts and retries', { timeout: 10000 }, async t => {
+  const maya = await register('Maya')
+  const arjun = await register('Arjun')
+  const devon = await register('Devon')
+  const conversationId = await openChat(maya, arjun)
+  const sender = await connectSocket(t, maya.cookie)
+  const recipient = await connectSocket(t, arjun.cookie)
+  const secondTab = await connectSocket(t, arjun.cookie)
+  const outsider = await connectSocket(t, devon.cookie)
+  const path = '/api/conversations/' + conversationId + '/messages'
+  const counts = '/api/conversations/unread-counts'
+  const send = payload => sender.timeout(3000).emitWithAck('message:send', payload)
+  const remove = (socket, messageId, scope) => socket.timeout(3000).emitWithAck('message:delete', { messageId, scope })
+  const preview = async account => (await account.agent.get('/api/conversations').expect(200)).body.conversations[0].lastMessage
+  const first = { conversationId, clientMessageId: randomUUID(), content: 'First' }
+  const second = { conversationId, clientMessageId: randomUUID(), content: 'Second' }
+  const a = (await send(first)).message.id
+  const b = (await send(second)).message.id
+  const senderEvents = []
+  sender.on('message:deleted', event => senderEvents.push(event))
+  assert.equal((await remove(recipient, b, 'everyone')).error.code, 'DELETE_ACCESS_DENIED')
+  assert.equal((await remove(outsider, b, 'me')).error.code, 'DELETE_ACCESS_DENIED')
+  assert.equal((await remove(outsider, a, 'everyone')).error.code, 'DELETE_ACCESS_DENIED')
+  assert.equal((await remove(sender, a, 'other')).error.code, 'INVALID_DELETION')
+  const hidden = socketEvent(secondTab, 'message:deleted')
+  assert.equal((await remove(recipient, b, 'me')).ok, true)
+  assert.deepEqual(await hidden, { conversationId, messageId: b, scope: 'me' })
+  assert.equal((await remove(recipient, b, 'me')).ok, true)
+  assert.equal((await preview(arjun)).id, a)
+  assert.equal((await preview(maya)).id, b)
+  assert.deepEqual(senderEvents, [])
+  await arjun.agent.get(counts).expect(200, { ok: true, unreadCounts: { [conversationId]: 1 } })
+  const deleted = socketEvent(recipient, 'message:deleted')
+  assert.equal((await remove(sender, a, 'everyone')).ok, true)
+  const event = await deleted
+  assert.equal(event.scope, 'everyone')
+  assert.equal((await remove(sender, a, 'everyone')).ok, true)
+  const stored = await Message.findById(a)
+  assert.equal(stored.content, null)
+  assert.equal(stored.deletedAt.toISOString(), event.deletedAt)
+  assert.equal((await send(first)).error.code, 'MESSAGE_ID_CONFLICT')
+  assert.equal((await preview(arjun)).content, null)
+  const history = await arjun.agent.get(path).expect(200)
+  assert.deepEqual(history.body.messages.map(message => message.id), [a])
+  assert.equal(history.body.messages[0].content, null)
+  assert.equal(history.body.messages[0].deletedAt, event.deletedAt)
+  await arjun.agent.get(counts).expect(200, { ok: true, unreadCounts: {} })
+  await arjun.agent.get(path).query({ pendingDelivery: true }).expect(200, { ok: true, messages: [], nextCursor: null })
+  await recipient.timeout(3000).emitWithAck('message:read', { conversationId, messageIds: [a, b] })
+  assert.equal(await Message.countDocuments({ conversationId, readAt: { $ne: null } }), 0)
+  assert.equal((await remove(sender, b, 'me')).ok, true)
+  assert.equal((await send(second)).error.code, 'MESSAGE_ID_CONFLICT')
+  assert.equal((await remove(recipient, a, 'me')).ok, true)
+  assert.equal(await preview(arjun), null)
+})

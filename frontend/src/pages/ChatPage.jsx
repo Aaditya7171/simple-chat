@@ -8,7 +8,7 @@ import { useReceipts } from '../hooks/useReceipts.js'
 import { useUnreadCounts } from '../hooks/useUnreadCounts.js'
 import { useUserProfile } from '../hooks/useUserProfile.js'
 import { postJson, requestJson } from '../lib/api.js'
-import { historyPath, mergeMessages } from '../lib/messages.js'
+import { historyPath, mergeMessages, messageText, visibleMessage } from '../lib/messages.js'
 import PeoplePage from './PeoplePage.jsx'
 
 const timestamp = new Intl.DateTimeFormat(undefined, {
@@ -25,21 +25,21 @@ function otherParticipant(chat, userId) {
   return chat.participants.find(person => person.id !== userId)
 }
 
-function mergeChats(current, incoming) {
+function mergeChats(current, incoming, fromServer = false) {
   const byId = new Map(current.map(chat => [chat.id, chat]))
   for (const chat of incoming) {
     const previous = byId.get(chat.id)
-    if (!previous || chat.updatedAt > previous.updatedAt ||
-        (chat.updatedAt === previous.updatedAt && (chat.lastMessage?.id ?? '') >= (previous.lastMessage?.id ?? ''))) {
-      byId.set(chat.id, chat)
-    }
+    if (previous && chat.updatedAt < previous.updatedAt) continue
+    if (!fromServer && chat.updatedAt === previous?.updatedAt &&
+        (chat.lastMessage?.id ?? '') < (previous.lastMessage?.id ?? '')) continue
+    byId.set(chat.id, chat)
   }
   return [...byId.values()].sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)
   )
 }
 
-function ChatList({ chats, userId, activeId, selectChat, opening }) {
+function ChatList({ chats, userId, activeId, selectChat, opening, deletions }) {
   const counts = useUnreadCounts()
 
   return (
@@ -55,12 +55,12 @@ function ChatList({ chats, userId, activeId, selectChat, opening }) {
           >
             <span className="flex items-baseline justify-between gap-2">
               <span className="min-w-0 truncate font-semibold">{otherParticipant(chat, userId)?.name ?? 'Conversation'}</span>
-              <time className="shrink-0 text-xs text-black/70" dateTime={chat.updatedAt}>
-                {timestamp.format(new Date(chat.updatedAt))}
+              <time className="shrink-0 text-xs text-black/70" dateTime={chat.lastMessage?.createdAt ?? chat.createdAt}>
+                {timestamp.format(new Date(chat.lastMessage?.createdAt ?? chat.createdAt))}
               </time>
             </span>
             <span className="mt-1 flex items-center justify-between gap-2">
-              <span className="truncate text-black/75">{chat.lastMessage?.content ?? 'No messages yet'}</span>
+              <span className="truncate text-black/75">{messageText(visibleMessage(chat.lastMessage, deletions), userId)}</span>
               {counts[chat.id] > 0 && (
                 <span className="min-w-5 shrink-0 rounded-full bg-blue-700 px-1.5 text-center text-xs font-semibold leading-5 text-white">
                   {counts[chat.id]}<span className="sr-only"> unread</span>
@@ -98,21 +98,25 @@ export default function ChatPage() {
   const { statuses, confirmDelivered, confirmRead } = useReceipts(user.id)
   const [chats, setChats] = useState([])
   const [liveMessages, setLiveMessages] = useState({})
+  const [deletions, setDeletions] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [view, setView] = useState('chats')
   const [activeId, setActiveId] = useState(null)
   const [opening, setOpening] = useState(false)
   const requests = useRef(null)
+  const chatRequest = useRef(0)
   const activeChat = view === 'chat' ? chats.find(chat => chat.id === activeId) : null
   const activePerson = activeChat ? otherParticipant(activeChat, user.id) : null
 
   const loadChats = useCallback(async (signal) => {
     if (!signal || signal.aborted) return
+    const request = ++chatRequest.current
     try {
       const data = await requestJson('/api/conversations', { signal })
       if (signal.aborted) return
-      setChats(current => mergeChats(current, data.conversations))
+      if (request !== chatRequest.current) return data.conversations
+      setChats(current => mergeChats(current, data.conversations, true))
       setError('')
       return data.conversations
     } catch (error) {
@@ -130,6 +134,29 @@ export default function ChatPage() {
     loadChats(controller.signal)
     return () => controller.abort()
   }, [loadChats])
+
+  useEffect(() => {
+    function onDelete(event) {
+      setDeletions(current => {
+        if (current[event.messageId]?.scope === 'me') return current
+        return { ...current, [event.messageId]: event }
+      })
+      loadChats(requests.current?.signal)
+    }
+
+    function onConnect() {
+      setLiveMessages(current => Object.fromEntries(
+        Object.entries(current).map(([id, messages]) => [id, messages.filter(message => message.sendState)])
+      ))
+    }
+
+    socket.on('message:deleted', onDelete)
+    socket.on('connect', onConnect)
+    return () => {
+      socket.off('message:deleted', onDelete)
+      socket.off('connect', onConnect)
+    }
+  }, [socket, loadChats])
 
   useEffect(() => {
     if (!connected) return
@@ -257,7 +284,7 @@ export default function ChatPage() {
         {error && <p className="mt-4 text-sm" role="alert">{error}</p>}
         {!loading && !error && chats.length === 0 && <p className="mt-4 text-sm">No conversations yet.</p>}
         {chats.length > 0 && (
-          <ChatList chats={chats} userId={user.id} activeId={activeChat?.id} selectChat={selectChat} opening={opening} />
+          <ChatList chats={chats} userId={user.id} activeId={activeChat?.id} selectChat={selectChat} opening={opening} deletions={deletions} />
         )}
       </aside>
       <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'min-w-0 flex-col overflow-y-auto md:flex md:pl-8'}>
@@ -280,6 +307,7 @@ export default function ChatPage() {
                 conversationId={activeChat.id}
                 userId={user.id}
                 liveMessages={liveMessages[activeChat.id] ?? emptyMessages}
+                deletions={deletions}
                 statuses={statuses}
                 confirmDelivered={confirmDelivered}
                 confirmRead={confirmRead}

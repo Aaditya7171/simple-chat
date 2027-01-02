@@ -61,7 +61,7 @@ export function useReceipts(userId) {
   }, [socket, clearSession, rememberStatuses])
 
   const confirmDelivered = useCallback(messages => {
-    const ids = messages.filter(message => message.receiverId === userId && !message.deliveredAt)
+    const ids = messages.filter(message => message.receiverId === userId && !message.deletedAt && !message.deliveredAt)
       .map(message => message.id)
     return confirm(ids)
   }, [confirm, userId])
