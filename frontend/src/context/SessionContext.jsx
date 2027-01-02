@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { postJson, requestJson } from '../lib/api.js'
 
 const SessionContext = createContext(null)
@@ -7,6 +7,7 @@ export function SessionProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [restoreError, setRestoreError] = useState('')
+  const clearSession = useCallback(() => setUser(null), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -40,11 +41,11 @@ export function SessionProvider({ children }) {
     } catch (error) {
       if (error.status !== 401) throw error
     }
-    setUser(null)
+    clearSession()
   }
 
   return (
-    <SessionContext.Provider value={{ user, loading, restoreError, authenticate, signOut }}>
+    <SessionContext.Provider value={{ user, loading, restoreError, authenticate, signOut, clearSession }}>
       {children}
     </SessionContext.Provider>
   )

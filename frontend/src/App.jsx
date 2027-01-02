@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSession } from './context/SessionContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import PeoplePage from './pages/PeoplePage.jsx'
 
 function Account() {
   const { user, signOut } = useSession()
@@ -20,32 +21,38 @@ function Account() {
   }
 
   return (
-    <section aria-labelledby="account-title">
-      <h1 id="account-title" className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
-        {user.name}
-      </h1>
-      <p className="mt-2 break-words text-sm">{user.email}</p>
-      <button
-        className="mt-8 min-h-11 rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
-        type="button"
-        onClick={handleSignOut}
-        disabled={signingOut}
-      >
-        {signingOut ? 'Signing out' : 'Sign out'}
-      </button>
-      {error && <p className="mt-3 text-sm" role="alert">{error}</p>}
-    </section>
+    <main className="min-h-dvh bg-white px-6 py-8 text-black sm:py-12">
+      <div className="mx-auto w-full max-w-lg">
+        <header className="flex items-center justify-between gap-4 border-b border-black/15 pb-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-blue-700">Simple Chat</p>
+            <p className="mt-1 wrap-break-word text-sm">{user.name}</p>
+          </div>
+          <button
+            className="min-h-11 shrink-0 rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+          >
+            {signingOut ? 'Signing out' : 'Sign out'}
+          </button>
+        </header>
+        {error && <p className="mt-3 text-sm" role="alert">{error}</p>}
+        <PeoplePage />
+      </div>
+    </main>
   )
 }
 
 export default function App() {
   const { user, loading } = useSession()
+  if (user) return <Account />
 
   return (
     <main className="grid min-h-dvh place-items-center bg-white px-6 py-10 text-black">
       <div className="w-full max-w-sm">
         <p className="mb-3 text-sm font-semibold text-blue-700">Simple Chat</p>
-        {loading ? <p role="status">Checking your session</p> : user ? <Account /> : <AuthPage />}
+        {loading ? <p role="status">Checking your session</p> : <AuthPage />}
       </div>
     </main>
   )
