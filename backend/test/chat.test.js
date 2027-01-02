@@ -4,16 +4,19 @@ import { once } from 'node:events'
 import { after, before, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import jwt from 'jsonwebtoken'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 import mongoose from 'mongoose'
 import { io } from 'socket.io-client'
 import request from 'supertest'
 import { createChatServer } from '../src/app.js'
+import { SESSION_COOKIE } from '../src/middleware/session.js'
 import { Conversation } from '../src/models/Conversation.js'
 import { Message } from '../src/models/Message.js'
 import { User } from '../src/models/User.js'
 
 const origin = 'http://localhost:5173'
+const jwtSecret = randomUUID()
 let database
 let server
 
@@ -27,7 +30,7 @@ before(async () => {
   server = createChatServer({
     clientOrigin: origin,
     nodeEnv: 'test',
-    jwtSecret: randomUUID(),
+    jwtSecret,
     sessionSeconds: 3600,
     bcryptRounds: 10
   })
@@ -73,14 +76,19 @@ function socketEvent(socket, name) {
   return once(socket, name, { signal: AbortSignal.timeout(5000) }).then(([payload]) => payload)
 }
 
-async function connectSocket(t, cookie) {
+function createSocket(t, cookie, clientOrigin = origin) {
   const socket = io('http://127.0.0.1:' + server.address().port, {
     autoConnect: false,
     reconnection: false,
     transports: ['websocket'],
-    extraHeaders: { Cookie: cookie, Origin: origin }
+    extraHeaders: { Cookie: cookie, Origin: clientOrigin }
   })
   t.after(() => { socket.disconnect() })
+  return socket
+}
+
+async function connectSocket(t, cookie) {
+  const socket = createSocket(t, cookie)
   const connected = socketEvent(socket, 'connect')
   socket.connect()
   await connected
@@ -177,11 +185,18 @@ test('concurrent retries save and deliver a message once, and logout closes both
   assert.deepEqual(receivedIds, [first.message.id, second.message.id])
 
   const disconnected = Promise.all([socketEvent(sender, 'disconnect'), socketEvent(otherTab, 'disconnect')])
+  const login = await request(server).post('/api/auth/login').set('Origin', origin)
+    .send(maya.credentials).expect(200)
+  const separateSession = await connectSocket(t, sessionCookie(login))
   const [reasons] = await Promise.all([
     disconnected,
     maya.agent.post('/api/auth/logout').set('Origin', origin).expect(200)
   ])
   assert.deepEqual(reasons, ['io server disconnect', 'io server disconnect'])
+  const revoked = createSocket(t, maya.cookie)
+  const rejected = await socketEvent(revoked.connect(), 'connect_error')
+  assert.equal(rejected.data.error.code, 'UNAUTHENTICATED')
+  assert.equal(separateSession.connected, true)
   assert.equal(recipient.connected, true)
   recipient.disconnect()
   await waitForLastSeen(arjun.user.id)
@@ -313,4 +328,87 @@ test('receipts are recipient-only, persistent, and never regress', { timeout: 10
 
   for (const socket of [sender, recipient, outsider]) socket.disconnect()
   await Promise.all([maya, arjun, devon].map(account => waitForLastSeen(account.user.id)))
+})
+
+test('session expiry disconnects a live socket and blocks reuse over HTTP and sockets', async t => {
+  const { user } = await register('Maya')
+  const token = jwt.sign({ sub: user.id }, jwtSecret, { expiresIn: 2 })
+  const cookie = SESSION_COOKIE + '=' + token
+  const socket = await connectSocket(t, cookie)
+  assert.equal(await socketEvent(socket, 'disconnect'), 'io server disconnect')
+  await request(server).get('/api/auth/me').set('Cookie', cookie).expect(401)
+  const error = await socketEvent(socket.connect(), 'connect_error')
+  assert.equal(error.data.error.code, 'UNAUTHENTICATED')
+})
+
+test('untrusted origins cannot log out a user or open a socket', async t => {
+  const maya = await register('Maya')
+  const otherOrigin = 'https://other.example.invalid'
+  const denied = await maya.agent.post('/api/auth/logout').set('Origin', otherOrigin).expect(403)
+  assert.equal(denied.body.error.code, 'ORIGIN_DENIED')
+  const socket = createSocket(t, maya.cookie, otherOrigin)
+  const error = await socketEvent(socket.connect(), 'connect_error')
+  assert.match(error.description.message, /Unexpected server response: 400/)
+  await maya.agent.get('/api/auth/me').expect(200)
+})
+
+test('invalid sends and nonmember sends leave history unchanged', async t => {
+  const maya = await register('Maya')
+  const arjun = await register('Arjun')
+  const devon = await register('Devon')
+  const conversationId = await openChat(maya, arjun)
+  const sender = await connectSocket(t, maya.cookie)
+  const outsider = await connectSocket(t, devon.cookie)
+  const payload = { conversationId, clientMessageId: randomUUID(), content: 'Hello' }
+  const denied = await outsider.timeout(5000).emitWithAck('message:send', payload)
+  assert.equal(denied.error.code, 'CONVERSATION_ACCESS_DENIED')
+  for (const [body, code] of [
+    [null, 'INVALID_CONVERSATION_ID'],
+    [{ ...payload, clientMessageId: [] }, 'INVALID_CLIENT_MESSAGE_ID'],
+    [{ ...payload, content: '   ' }, 'EMPTY_MESSAGE'],
+    [{ ...payload, content: 'a'.repeat(4001) }, 'MESSAGE_TOO_LONG']
+  ]) {
+    const reply = await sender.timeout(5000).emitWithAck('message:send', body)
+    assert.equal(reply.error.code, code)
+  }
+  assert.equal(await Message.countDocuments({ conversationId }), 0)
+})
+
+test('send limits survive reconnects and a retry returns the same saved message', async t => {
+  const maya = await register('Maya')
+  const arjun = await register('Arjun')
+  const conversationId = await openChat(maya, arjun)
+  const payload = { conversationId, clientMessageId: randomUUID(), content: 'Only once' }
+  const sender = await connectSocket(t, maya.cookie)
+  const recipient = await connectSocket(t, arjun.cookie)
+  const delivery = socketEvent(recipient, 'message:new')
+  sender.emit('message:send', payload, () => {})
+  const message = await delivery
+  sender.disconnect()
+  const reconnected = await connectSocket(t, maya.cookie)
+  const send = () => reconnected.timeout(5000).emitWithAck('message:send', payload)
+  for (let i = 1; i < 20; i++) {
+    assert.deepEqual((await send()).message, message)
+  }
+  assert.equal((await send()).error.code, 'MESSAGE_RATE_LIMITED')
+  assert.equal(await Message.countDocuments({ conversationId }), 1)
+})
+
+test('unexpected database errors keep sensitive details out of responses and logs', async t => {
+  const maya = await register('Maya')
+  const logs = t.mock.method(console, 'error', () => {})
+  t.mock.method(User, 'findOne', () => { throw new Error(maya.credentials.password) })
+  const response = await request(server).post('/api/auth/login').set('Origin', origin)
+    .send(maya.credentials).expect(500)
+  assert.deepEqual(response.body, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' } })
+  assert.deepEqual(logs.mock.calls.map(call => call.arguments), [['Unexpected API request error.']])
+})
+
+test('login throttles repeated failed attempts', async () => {
+  const app = createChatServer({ clientOrigin: origin, jwtSecret, nodeEnv: 'test' })
+  const login = () => request(app).post('/api/auth/login').set('Origin', origin)
+    .send({ email: 'unknown@example.invalid', password: 'wrong' })
+  for (let i = 0; i < 10; i++) await login().expect(401)
+  const limited = await login().expect(429)
+  assert.equal(limited.body.error.code, 'LOGIN_RATE_LIMITED')
 })

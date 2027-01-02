@@ -68,13 +68,13 @@ function ChatHeader({ person }) {
   const { online } = useUserProfile(person?.id)
 
   return (
-    <div className="border-b border-black/15 pb-4">
-      <h1 id="chat-title" className="wrap-break-word text-3xl font-semibold tracking-tight">
+    <div className="border-b border-black/15 pb-2 md:pb-4">
+      <h1 id="chat-title" className="truncate text-xl font-semibold tracking-tight md:text-3xl">
         {person?.name ?? 'Conversation'}
       </h1>
       {person && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <p className="min-w-0 wrap-anywhere">{person.email}</p>
+        <div className="flex items-center gap-3 text-sm md:mt-2">
+          <p className="truncate">{person.email}</p>
           <PresenceStatus online={online} />
         </div>
       )}
@@ -180,16 +180,15 @@ export default function ChatPage() {
     return () => socket.off('message:new', receiveMessage)
   }, [socket, chats, loadChats, rememberMessage, confirmDelivered])
 
-  function sendMessage(conversationId, content) {
+  function sendMessage({ conversationId, content, clientMessageId = crypto.randomUUID(), createdAt = new Date().toISOString() }) {
     const signal = requests.current?.signal
     if (!socket.connected || signal?.aborted) return false
-    const clientMessageId = crypto.randomUUID()
     const payload = { conversationId, clientMessageId, content }
     const pending = {
       ...payload,
       id: clientMessageId,
       senderId: user.id,
-      createdAt: new Date().toISOString(),
+      createdAt,
       sendState: 'Pending'
     }
     rememberMessage(pending)
@@ -231,8 +230,8 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="grid md:min-h-[28rem] md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <aside aria-labelledby="chats-title" className={(view === 'chats' ? '' : 'hidden ') + 'min-w-0 pt-6 md:block md:border-r md:border-black/15 md:pr-5'}>
+    <div className="grid min-h-0 flex-1 grid-rows-1 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <aside aria-labelledby="chats-title" className={(view === 'chats' ? '' : 'hidden ') + 'min-w-0 overflow-y-auto pt-6 md:block md:border-r md:border-black/15 md:pr-5'}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="chats-title" className="text-2xl font-semibold tracking-tight">Chats</h2>
           <button
@@ -251,10 +250,10 @@ export default function ChatPage() {
           <ChatList chats={chats} userId={user.id} activeId={activeChat?.id} selectChat={selectChat} opening={opening} />
         )}
       </aside>
-      <div className={(view === 'chats' ? 'hidden ' : '') + 'min-w-0 md:block md:pl-8'}>
+      <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'min-w-0 flex-col overflow-y-auto md:flex md:pl-8'}>
         {view !== 'chats' && (
           <button
-            className={'mt-3 md:hidden ' + navigationClass}
+            className={'self-start md:hidden ' + navigationClass}
             type="button"
             onClick={() => setView('chats')}
             disabled={opening}
@@ -264,9 +263,9 @@ export default function ChatPage() {
         )}
         {view === 'people' && <PeoplePage openChat={openChat} opening={opening} />}
         {activeChat && (
-          <section aria-labelledby="chat-title" className="mt-8">
+          <section aria-labelledby="chat-title" className="flex min-h-0 flex-1 flex-col md:mt-4">
             <ChatHeader person={activePerson} />
-            <div key={activeChat.id}>
+            <div key={activeChat.id} className="flex min-h-0 flex-1 flex-col">
               <MessageHistory
                 conversationId={activeChat.id}
                 userId={user.id}
@@ -274,11 +273,12 @@ export default function ChatPage() {
                 statuses={statuses}
                 confirmDelivered={confirmDelivered}
                 confirmRead={confirmRead}
+                onRetry={sendMessage}
               />
               <MessageComposer
                 conversationId={activeChat.id}
                 peerId={activePerson?.id}
-                onSend={content => sendMessage(activeChat.id, content)}
+                onSend={content => sendMessage({ conversationId: activeChat.id, content })}
               />
             </div>
           </section>

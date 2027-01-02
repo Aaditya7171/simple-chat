@@ -32,13 +32,13 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
   }
 
   return (
-    <div className="mt-2 border-t border-black/15 pt-3">
+    <div className="shrink-0 border-t border-black/15 pt-1 md:pt-3">
       <p className="mb-1 min-h-5 text-sm text-black/70" role="status">{status}</p>
       <form className="flex items-end gap-2" onSubmit={submit}>
         <label htmlFor="message-draft" className="sr-only">Message</label>
         <textarea
           id="message-draft"
-          className="min-w-0 flex-1 resize-none rounded-md border border-black/25 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-700"
+          className="h-11 min-w-0 flex-1 resize-none rounded-md border border-black/25 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-700 md:h-auto"
           rows={2}
           maxLength={4000}
           placeholder="Write a message"

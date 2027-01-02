@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSession } from './context/SessionContext.jsx'
 import { SocketProvider } from './context/SocketContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -8,6 +8,20 @@ function Account() {
   const { user, signOut } = useSession()
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  const container = useRef(null)
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+
+    function fitViewport() {
+      container.current.style.height = viewport.height + 'px'
+    }
+
+    fitViewport()
+    viewport.addEventListener('resize', fitViewport)
+    return () => viewport.removeEventListener('resize', fitViewport)
+  }, [])
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -22,12 +36,12 @@ function Account() {
   }
 
   return (
-    <main className="min-h-dvh bg-white px-6 py-8 text-black sm:py-12">
-      <div className="mx-auto w-full max-w-6xl">
-        <header className="flex items-center justify-between gap-4 border-b border-black/15 pb-4">
+    <main ref={container} className="h-dvh bg-white px-4 py-2 text-black md:px-6 md:py-5">
+      <div className="mx-auto flex h-full w-full max-w-6xl flex-col">
+        <header className="flex items-center justify-between gap-4 border-b border-black/15 pb-2 md:pb-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-blue-700">Simple Chat</p>
-            <p className="mt-1 wrap-break-word text-sm">{user.name}</p>
+            <p className="mt-1 truncate text-sm">{user.name}</p>
           </div>
           <button
             className="min-h-11 shrink-0 rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"

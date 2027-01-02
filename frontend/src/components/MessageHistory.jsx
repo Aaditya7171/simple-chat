@@ -21,7 +21,7 @@ function sendLabel(message) {
   return 'Sent'
 }
 
-function MessageBubble({ message, outgoing, unread }) {
+function MessageBubble({ message, outgoing, unread, connected, onRetry }) {
   return (
     <li className={outgoing ? 'flex justify-end' : 'flex justify-start'} data-unread-id={unread ? message.id : undefined}>
       <div className={'min-w-0 max-w-[85%] rounded-lg px-3 py-2 ' + (outgoing ? 'bg-blue-700 text-white' : 'bg-black/5 text-black')}>
@@ -30,13 +30,23 @@ function MessageBubble({ message, outgoing, unread }) {
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs">
           <time dateTime={message.createdAt}>{timestamp.format(new Date(message.createdAt))}</time>
           {outgoing && <span aria-live="polite">{sendLabel(message)}</span>}
+          {outgoing && message.sendState === 'Unconfirmed' && (
+            <button
+              type="button"
+              className="min-h-11 px-2 text-sm font-medium underline underline-offset-4 disabled:opacity-60"
+              disabled={!connected}
+              onClick={() => onRetry(message)}
+            >
+              Retry
+            </button>
+          )}
         </div>
       </div>
     </li>
   )
 }
 
-export default function MessageHistory({ conversationId, userId, liveMessages, statuses, confirmDelivered, confirmRead }) {
+export default function MessageHistory({ conversationId, userId, liveMessages, statuses, confirmDelivered, confirmRead, onRetry }) {
   const { clearSession } = useSession()
   const { connected, connectionVersion } = useSocket()
   const [history, setHistory] = useState(null)
@@ -123,6 +133,15 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
     scrollMove.current = null
   }, [history, liveMessages])
 
+  useLayoutEffect(() => {
+    const pane = paneRef.current
+    const observer = new ResizeObserver(() => {
+      if (followNewest.current) pane.scrollTop = pane.scrollHeight
+    })
+    observer.observe(pane)
+    return () => observer.disconnect()
+  }, [])
+
   function handleScroll(event) {
     const pane = event.currentTarget
     followNewest.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight <= 80
@@ -164,7 +183,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
       aria-label="Message history"
       tabIndex={0}
       onScroll={handleScroll}
-      className="mt-4 h-[48dvh] max-h-[36rem] overflow-y-auto rounded-sm py-2 pr-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-blue-700 sm:h-[60dvh]"
+      className="min-h-0 flex-1 overflow-y-auto rounded-sm py-2 pr-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-blue-700"
     >
       {error && (
         <div className="mb-3">
@@ -189,6 +208,8 @@ export default function MessageHistory({ conversationId, userId, liveMessages, s
               key={messageKey(message)}
               message={message}
               outgoing={message.senderId === userId}
+              connected={connected}
+              onRetry={onRetry}
               unread={message.receiverId === userId && !message.readAt}
             />
           ))}
