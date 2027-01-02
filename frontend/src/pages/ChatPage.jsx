@@ -5,6 +5,7 @@ import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
 import { useReceipts } from '../hooks/useReceipts.js'
+import { useUnreadCounts } from '../hooks/useUnreadCounts.js'
 import { useUserProfile } from '../hooks/useUserProfile.js'
 import { postJson, requestJson } from '../lib/api.js'
 import { historyPath, mergeMessages } from '../lib/messages.js'
@@ -39,6 +40,8 @@ function mergeChats(current, incoming) {
 }
 
 function ChatList({ chats, userId, activeId, selectChat, opening }) {
+  const counts = useUnreadCounts()
+
   return (
     <ul className="mt-3 divide-y divide-black/15" role="list">
       {chats.map(chat => (
@@ -56,7 +59,14 @@ function ChatList({ chats, userId, activeId, selectChat, opening }) {
                 {timestamp.format(new Date(chat.updatedAt))}
               </time>
             </span>
-            <span className="mt-1 block truncate text-black/75">{chat.lastMessage?.content ?? 'No messages yet'}</span>
+            <span className="mt-1 flex items-center justify-between gap-2">
+              <span className="truncate text-black/75">{chat.lastMessage?.content ?? 'No messages yet'}</span>
+              {counts[chat.id] > 0 && (
+                <span className="min-w-5 shrink-0 rounded-full bg-blue-700 px-1.5 text-center text-xs font-semibold leading-5 text-white">
+                  {counts[chat.id]}<span className="sr-only"> unread</span>
+                </span>
+              )}
+            </span>
           </button>
         </li>
       ))}

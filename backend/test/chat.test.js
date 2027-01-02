@@ -293,11 +293,22 @@ test('receipts are recipient-only, persistent, and never regress', { timeout: 10
   assert.ok(Number.isFinite(Date.parse(firstStatus.deliveredAt)))
   assert.equal(firstStatus.readAt, null)
 
+  const counts = '/api/conversations/unread-counts'
+  await request(server).get(counts).expect(401)
+  await maya.agent.get(counts).expect(200, { ok: true, unreadCounts: {} })
+  await devon.agent.get(counts).expect(200, { ok: true, unreadCounts: { [otherChat]: 1 } })
+  await arjun.agent.get(counts).expect(200, { ok: true, unreadCounts: { [conversationId]: 2 } })
+
+  const otherTab = await connectSocket(t, arjun.cookie)
+  const changed = socketEvent(otherTab, 'unread:changed')
   const [readReply, readEvent] = await Promise.all([
     read(conversationId, [first]),
     socketEvent(sender, 'message:status')
   ])
   assert.equal(readReply.ok, true)
+  await changed
+  otherTab.disconnect()
+  await arjun.agent.get(counts).expect(200, { ok: true, unreadCounts: { [conversationId]: 1 } })
   assert.deepEqual(readEvent, readReply.statuses[0])
   assert.equal(readEvent.deliveredAt, firstStatus.deliveredAt)
   assert.ok(Date.parse(readEvent.readAt) >= Date.parse(firstStatus.deliveredAt))
@@ -307,6 +318,7 @@ test('receipts are recipient-only, persistent, and never regress', { timeout: 10
   assert.ok(Number.isFinite(Date.parse(readFirst.readAt)))
   assert.equal(readFirst.deliveredAt, readFirst.readAt)
   assert.deepEqual((await read(conversationId, [second])).statuses, [readFirst])
+  await arjun.agent.get(counts).expect(200, { ok: true, unreadCounts: {} })
 
   const concurrent = await send(conversationId, 'Concurrent confirmations')
   const results = await Promise.all([

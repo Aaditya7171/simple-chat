@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import { sendError } from '../middleware/api.js'
 import { requireSession } from '../middleware/session.js'
 import { Conversation } from '../models/Conversation.js'
+import { Message } from '../models/Message.js'
 import { User, publicProfile } from '../models/User.js'
 import { getMessageHistory } from './messageHistory.js'
 
@@ -49,6 +50,15 @@ export function createConversationsRouter(jwtSecret) {
     next()
   })
   router.use(requireSession(jwtSecret))
+  router.get('/unread-counts', async (req, res) => {
+    const counts = await Message.aggregate([
+      { $match: { receiverId: req.user._id, readAt: null } },
+      { $group: { _id: '$conversationId', count: { $sum: 1 } } }
+    ])
+    const unreadCounts = Object.fromEntries(counts.map(row => [row._id.toString(), row.count]))
+    res.json({ ok: true, unreadCounts })
+  })
+
   router.get('/:id/messages', getMessageHistory)
 
   router.get('/', async (req, res) => {

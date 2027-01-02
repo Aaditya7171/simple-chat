@@ -15,6 +15,7 @@ const messageSchema = new mongoose.Schema({
 
 messageSchema.index({ senderId: 1, clientMessageId: 1 }, { unique: true })
 messageSchema.index({ conversationId: 1, createdAt: -1, _id: -1 })
+messageSchema.index({ receiverId: 1, readAt: 1, conversationId: 1 })
 
 export const Message = mongoose.model('Message', messageSchema)
 

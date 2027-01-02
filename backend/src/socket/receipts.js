@@ -63,6 +63,9 @@ export function registerReceipts(socket, session) {
       }
 
       acknowledge({ ok: true, statuses: messages.map(receiptStatus) })
+      if (read && pending.length) {
+        socket.nsp.to(userRoom(session.userId)).emit('unread:changed')
+      }
       for (const message of messages) {
         if (!changedIds.has(message.id)) continue
         socket.to([userRoom(message.senderId.toString()), userRoom(session.userId)])

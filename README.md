@@ -12,7 +12,9 @@ Create two accounts in separate browser profiles, or use a regular window and a 
 2. Sign back in to the second account and stay on the chat list. The message should change to **Delivered**.
 3. Open the conversation and bring the message into view. The sender should see **Read**.
 
-You can also see when someone is online or typing, send emojis from your keyboard, and load older messages without losing your place. If a send stays **Unconfirmed**, choose **Retry**. The app reuses the message ID to prevent duplicates.
+Each chat shows how many incoming messages you haven't read. The count drops as messages come into view. You can also see when someone is online or typing, pick an emoji beside the message box, and load older messages without losing your place.
+
+If a send stays **Unconfirmed**, choose **Retry**. The app reuses the message ID to prevent duplicates.
 
 ## Run locally
 
@@ -66,4 +68,4 @@ On Render, one Node.js service serves the Vite build from `frontend/dist` and ha
 
 ## What's next
 
-Refine the chat interface, add unread counts, and let senders delete their own messages.
+Refine the chat interface and let senders delete their own messages.
