@@ -1,8 +1,39 @@
 # Simple Chat
 
+Simple Chat is a one-to-one messaging app. Find someone by name or email, start a conversation, and pick up where you left off on your phone or desktop.
+
 Try it here - [Open the live demo](https://simplechat-live.onrender.com/)
 
-Simple Chat is a one-to-one messaging app. Find someone by name or email, start a conversation, and pick up where you left off on your phone or desktop.
+## Features
+
+### Mandatory features
+
+- Register, sign in, stay signed in after a refresh, and sign out.
+- Browse **People**, search by name or email, and view profiles and online status.
+- Start or resume a one-to-one chat. Recent conversations show the latest message and timestamp.
+- Exchange text messages in real time with typing indicators and **Sent**, **Delivered**, and **Read** receipts.
+- View saved messages on desktop or mobile. Press Enter to send or Shift+Enter to add a line break.
+
+### Completed bonus features
+
+- Message deletion for yourself or everyone.
+- Emoji picker.
+- Per-chat unread message counters.
+
+### Additional improvements
+
+- Infinite scrolling, message grouping, and per-chat drafts.
+- Jump-to-latest button and scroll position preservation.
+- Reconnection recovery and duplicate-free retries.
+- Conversation access checks and rate limiting.
+
+## Testing the live demo
+
+1. Open the [live demo](https://simplechat-live.onrender.com/) in regular and incognito windows.
+2. Create two accounts using different test email addresses.
+3. Go to **People**, search for the other user, and select **Open chat**.
+4. Exchange messages to test real-time delivery, read receipts, typing indicators, and unread counts.
+5. Refresh either window to verify that chat history is preserved.
 
 ## Run locally
 

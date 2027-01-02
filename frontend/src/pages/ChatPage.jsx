@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import Icon from '../components/Icon.jsx'
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MessageTime from '../components/MessageTime.jsx'
 import MessageComposer from '../components/MessageComposer.jsx'
 import MessageHistory from '../components/MessageHistory.jsx'
@@ -128,6 +129,7 @@ export default function ChatPage() {
   const [view, setView] = useState('chats')
   const [activeId, setActiveId] = useState(null)
   const [opening, setOpening] = useState(false)
+  const drafts = useRef(new Map())
   const requests = useRef(null)
   const chatRequest = useRef(0)
   const activeChat = view === 'chat' ? chats.find(chat => chat.id === activeId) : null
@@ -304,7 +306,7 @@ export default function ChatPage() {
             <Icon name="people" /> People
           </button>
         </div>
-        {loading && <p className="px-6 text-sm text-muted" role="status">Loading chats</p>}
+        {loading && <LoadingSkeleton label="Loading chats" />}
         {error && <p className="px-6 text-sm" role="alert">{error}</p>}
         {!loading && !error && chats.length === 0 && (
           <>
@@ -346,6 +348,7 @@ export default function ChatPage() {
               />
               <MessageComposer
                 conversationId={activeChat.id}
+                drafts={drafts}
                 peerId={activePerson?.id}
                 onSend={content => sendMessage({ conversationId: activeChat.id, content })}
               />

@@ -4,10 +4,10 @@ import EmojiPicker from './EmojiPicker.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
 import { useTyping } from '../hooks/useTyping.js'
 
-export default function MessageComposer({ conversationId, peerId, onSend }) {
+export default function MessageComposer({ conversationId, peerId, drafts, onSend }) {
   const { connected } = useSocket()
   const { peerTyping, updateTyping, stopTyping } = useTyping(conversationId, peerId)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(() => drafts.current.get(conversationId) ?? '')
   const [sentCount, setSentCount] = useState(0)
   const input = useRef(null)
   const content = draft.trim()
@@ -15,8 +15,7 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
   function submit(event) {
     event.preventDefault()
     if (connected && content && onSend(content)) {
-      stopTyping()
-      setDraft('')
+      changeDraft('')
       setSentCount(count => count + 1)
       input.current.focus({ preventScroll: true })
     }
@@ -30,6 +29,8 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
   }
 
   function changeDraft(value) {
+    if (value) drafts.current.set(conversationId, value)
+    else drafts.current.delete(conversationId)
     setDraft(value)
     updateTyping(value)
   }

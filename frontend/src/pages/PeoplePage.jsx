@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import Icon from '../components/Icon.jsx'
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useUserProfile } from '../hooks/useUserProfile.js'
@@ -34,7 +35,7 @@ function Profile({ userId, goBack, openChat, opening }) {
         {profile ? profile.name : 'Profile'}
       </h1>
       {error && <p className="mt-4 text-sm" role="alert">{error}</p>}
-      {!profile && !error && <p className="mt-4 text-sm" role="status">Loading profile</p>}
+      {!profile && !error && <LoadingSkeleton layout="profile" label="Loading profile" />}
       {profile && (
         <div className="mt-1 space-y-2 text-sm text-muted">
           <p className="wrap-anywhere">{profile.email}</p>
@@ -121,7 +122,7 @@ export default function PeoplePage({ openChat, opening }) {
         />
       </label>
       {error && <p className="mt-5 text-sm" role="alert">{error}</p>}
-      {!people && !error && <p className="mt-5 text-sm" role="status">Loading people</p>}
+      {!people && !error && <LoadingSkeleton label="Loading people" />}
       {people?.length === 0 && (
         <p className="mt-5 text-sm" role="status">
           {search.trim() ? 'No people match your search.' : 'No other accounts yet.'}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
+import LoadingSkeleton from './components/LoadingSkeleton.jsx'
 import { useSession } from './context/SessionContext.jsx'
 import { SocketProvider } from './context/SocketContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -99,7 +100,7 @@ export default function App() {
     <main className="flex min-h-dvh flex-col items-center justify-between px-5">
       <div className="my-auto w-full max-w-sm py-10">
         <img src="/simple-chat-logo.webp" alt="Simple Chat" width="64" height="64" className="mx-auto mb-5" />
-        {loading ? <p className="text-center text-muted" role="status">Checking your session</p> : <AuthPage />}
+        {loading ? <LoadingSkeleton layout="session" label="Checking your session" /> : <AuthPage />}
       </div>
       <Footer />
     </main>
