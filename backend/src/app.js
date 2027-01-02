@@ -7,6 +7,7 @@ import { createAuthRouter } from './routes/auth.js'
 import { createConversationsRouter } from './routes/conversations.js'
 import { createUsersRouter } from './routes/users.js'
 import { registerChatSockets } from './socket/chat.js'
+import { fileURLToPath } from 'node:url'
 
 export function createChatServer(config) {
   const app = express()
@@ -24,12 +25,21 @@ export function createChatServer(config) {
   const { disconnectSession, isUserOnline } = registerChatSockets(io, config.jwtSecret)
 
   app.disable('x-powered-by')
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ ok: true })
+  })
   app.use('/api', checkOrigin(config.clientOrigin), express.json(), cookieParser())
   app.use('/api/auth', createAuthRouter(config, disconnectSession))
   app.use('/api/users', createUsersRouter(config.jwtSecret, isUserOnline))
   app.use('/api/conversations', createConversationsRouter(config.jwtSecret))
   app.use('/api', apiNotFound)
   app.use('/api', apiErrors)
+
+  if (config.nodeEnv === 'production') {
+    app.set('trust proxy', 1)
+    const dist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
+    app.use(express.static(dist))
+  }
 
   return server
 }
