@@ -78,7 +78,7 @@ function ChatHeader({ person }) {
   const { online } = useUserProfile(person?.id)
 
   return (
-    <div className="border-b border-black/15 pb-2 md:pb-4">
+    <div className="chat-header shrink-0 border-b border-black/15 pb-2 md:pb-4">
       <h1 id="chat-title" className="truncate text-xl font-semibold tracking-tight md:text-3xl">
         {person?.name ?? 'Conversation'}
       </h1>
@@ -268,7 +268,7 @@ export default function ChatPage() {
 
   return (
     <div className="grid min-h-0 flex-1 grid-rows-1 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <aside aria-labelledby="chats-title" className={(view === 'chats' ? '' : 'hidden ') + 'min-w-0 overflow-y-auto pt-6 md:block md:border-r md:border-black/15 md:pr-5'}>
+      <aside aria-labelledby="chats-title" className={(view === 'chats' ? '' : 'hidden ') + 'relative min-h-0 min-w-0 overflow-y-auto overscroll-y-contain pt-6 md:block md:border-r md:border-black/15 md:pr-5'}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="chats-title" className="text-2xl font-semibold tracking-tight">Chats</h2>
           <button
@@ -287,10 +287,10 @@ export default function ChatPage() {
           <ChatList chats={chats} userId={user.id} activeId={activeChat?.id} selectChat={selectChat} opening={opening} deletions={deletions} />
         )}
       </aside>
-      <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'min-w-0 flex-col overflow-y-auto md:flex md:pl-8'}>
+      <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'relative min-h-0 min-w-0 flex-col overflow-y-auto overscroll-y-contain md:flex md:pl-8'}>
         {view !== 'chats' && (
           <button
-            className={'self-start md:hidden ' + navigationClass}
+            className={'shrink-0 self-start md:hidden ' + navigationClass}
             type="button"
             onClick={() => setView('chats')}
             disabled={opening}
@@ -300,7 +300,7 @@ export default function ChatPage() {
         )}
         {view === 'people' && <PeoplePage openChat={openChat} opening={opening} />}
         {activeChat && (
-          <section aria-labelledby="chat-title" className="flex min-h-0 flex-1 flex-col md:mt-4">
+          <section aria-labelledby="chat-title" className="chat-panel flex min-h-44 flex-1 flex-col md:mt-4">
             <ChatHeader person={activePerson} />
             <div key={activeChat.id} className="flex min-h-0 flex-1 flex-col">
               <MessageHistory

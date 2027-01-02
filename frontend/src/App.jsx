@@ -36,9 +36,9 @@ function Account() {
   }
 
   return (
-    <main ref={container} className="h-dvh bg-white px-4 py-2 text-black md:px-6 md:py-5">
+    <main ref={container} className="chat-shell relative h-dvh overflow-clip bg-white px-4 py-2 text-black md:px-6 md:py-5">
       <div className="mx-auto flex h-full w-full max-w-6xl flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-black/15 pb-2 md:pb-4">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-black/15 pb-2 md:pb-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-blue-700">Simple Chat</p>
             <p className="mt-1 truncate text-sm">{user.name}</p>

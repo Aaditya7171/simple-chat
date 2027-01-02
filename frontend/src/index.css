@@ -1,1 +1,28 @@
 @import "tailwindcss";
+
+.chat-shell {
+  container-type: size;
+}
+
+@container (height < 26rem) {
+  .chat-panel {
+    margin-top: 0;
+  }
+
+  .chat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .chat-header h1 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .chat-header > div {
+    min-width: 0;
+    margin-top: 0;
+  }
+}

@@ -90,6 +90,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
   const [refreshing, setRefreshing] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const paneRef = useRef(null)
+  const paneSize = useRef(null)
   const scrollMove = useRef(null)
   const followNewest = useRef(true)
   const requests = useRef(null)
@@ -173,6 +174,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
   useLayoutEffect(() => {
     const pane = paneRef.current
     const observer = new ResizeObserver(() => {
+      paneSize.current = { width: pane.clientWidth, height: pane.clientHeight }
       if (followNewest.current) pane.scrollTop = pane.scrollHeight
     })
     observer.observe(pane)
@@ -181,6 +183,8 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
 
   function handleScroll(event) {
     const pane = event.currentTarget
+    const size = paneSize.current
+    if (!size || size.width !== pane.clientWidth || size.height !== pane.clientHeight) return
     followNewest.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight <= 80
   }
 
@@ -220,7 +224,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
       aria-label="Message history"
       tabIndex={0}
       onScroll={handleScroll}
-      className="min-h-0 flex-1 overflow-y-auto rounded-sm py-2 pr-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-blue-700"
+      className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain rounded-sm py-2 pr-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-blue-700"
     >
       {error && (
         <div className="mb-3">

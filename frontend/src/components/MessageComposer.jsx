@@ -48,10 +48,10 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
       <p className="mb-1 min-h-5 text-sm text-black/70" role="status">{status}</p>
       <form className="flex items-end gap-2" onSubmit={submit}>
         <EmojiPicker onSelect={insertEmoji} />
-        <label htmlFor="message-draft" className="sr-only">Message</label>
         <textarea
           ref={input}
           id="message-draft"
+          aria-label="Message"
           className="h-11 min-w-0 flex-1 resize-none rounded-md border border-black/25 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-700 md:h-auto"
           rows={2}
           maxLength={4000}
