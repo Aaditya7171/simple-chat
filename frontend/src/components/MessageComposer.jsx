@@ -8,16 +8,17 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
   const { connected } = useSocket()
   const { peerTyping, updateTyping, stopTyping } = useTyping(conversationId, peerId)
   const [draft, setDraft] = useState('')
+  const [sentCount, setSentCount] = useState(0)
   const input = useRef(null)
   const content = draft.trim()
-  const typingStatus = peerTyping ? 'Typing...' : ''
-  const status = connected ? typingStatus : 'Chat connection unavailable.'
 
   function submit(event) {
     event.preventDefault()
     if (connected && content && onSend(content)) {
       stopTyping()
       setDraft('')
+      setSentCount(count => count + 1)
+      input.current.focus({ preventScroll: true })
     }
   }
 
@@ -46,7 +47,15 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
 
   return (
     <div className="composer shrink-0 px-3 pb-3 md:px-7 md:pb-5">
-      <p className="mb-1 min-h-5 px-1 text-xs font-medium leading-5 text-muted" role="status">{status}</p>
+      <p className="mb-1 flex min-h-5 items-center gap-1.5 px-1 text-xs font-medium leading-5 text-muted" role="status">
+        {!connected && 'Chat connection unavailable.'}
+        {connected && peerTyping && (
+          <>
+            Typing
+            <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span>
+          </>
+        )}
+      </p>
       <form className="flex items-end gap-1 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-xs has-[textarea:focus]:border-accent has-[textarea:focus]:ring-3 has-[textarea:focus]:ring-blue-100 md:gap-2" onSubmit={submit}>
         <EmojiPicker onSelect={insertEmoji} />
         <textarea
@@ -68,7 +77,7 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
           disabled={!connected || !content}
         >
           <span className="max-sm:sr-only">Send</span>
-          <Icon name="send" size={19} />
+          <Icon key={sentCount} name="send" size={19} className={sentCount ? 'send-feedback' : undefined} />
         </button>
       </form>
     </div>

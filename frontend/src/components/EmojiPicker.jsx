@@ -39,7 +39,8 @@ export default function EmojiPicker({ onSelect }) {
         type="button"
         aria-label="Choose emoji"
         aria-expanded={open}
-        className="grid size-11 place-items-center rounded-xl text-muted hover:bg-blue-50 hover:text-accent aria-expanded:bg-blue-50 aria-expanded:text-accent"
+        aria-controls="emoji-options"
+        className="emoji-trigger grid size-11 place-items-center rounded-xl text-muted hover:bg-blue-50 hover:text-accent aria-expanded:bg-blue-50 aria-expanded:text-accent"
         onClick={() => setOpen(!open)}
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -47,23 +48,28 @@ export default function EmojiPicker({ onSelect }) {
           <path d="M9 10h.01M15 10h.01M8 14q4 5 8 0" />
         </svg>
       </button>
-      {open && (
-        <div role="group" aria-label="Emojis" className="absolute bottom-full -left-1.5 z-10 mb-4 grid max-h-[45cqh] w-71 max-w-[85vw] grid-cols-6 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-2 shadow-xl shadow-slate-900/10">
-          {emojis.map(emoji => (
-            <button
-              key={emoji}
-              type="button"
-              className="h-11 rounded-xl text-xl hover:bg-blue-50 focus-visible:bg-blue-50"
-              onClick={() => {
-                setOpen(false)
-                onSelect(emoji)
-              }}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
+      <div
+        id="emoji-options"
+        role="group"
+        aria-label="Emojis"
+        hidden={!open}
+        inert={!open}
+        className="emoji-options absolute bottom-full -left-1.5 z-10 mb-4 grid max-h-[45cqh] w-71 max-w-[85vw] grid-cols-6 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-2 shadow-xl shadow-slate-900/10"
+      >
+        {emojis.map(emoji => (
+          <button
+            key={emoji}
+            type="button"
+            className="h-11 rounded-xl text-xl hover:bg-blue-50 focus-visible:bg-blue-50"
+            onClick={() => {
+              setOpen(false)
+              onSelect(emoji)
+            }}
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

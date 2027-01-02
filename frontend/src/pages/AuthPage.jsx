@@ -36,7 +36,7 @@ export default function AuthPage() {
       <h1 id="auth-title" className="text-center text-3xl font-bold tracking-tight">
         {registering ? 'Create an account' : 'Sign in to Simple Chat'}
       </h1>
-      <form key={registering ? 'register' : 'login'} className="mt-8" onSubmit={submit}>
+      <form key={registering ? 'register' : 'login'} className="panel-enter mt-8" onSubmit={submit}>
         <fieldset className="space-y-5" disabled={submitting}>
           {registering && (
             <label className="block text-sm font-semibold">
@@ -71,7 +71,7 @@ export default function AuthPage() {
             type="submit"
           >
             {submitting ? pendingLabel : submitLabel}
-            {!submitting && <Icon name="next" />}
+            {!submitting && <Icon name="next" className="forward-icon" />}
           </button>
         </fieldset>
       </form>

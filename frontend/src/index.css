@@ -79,3 +79,126 @@
     padding-bottom: 0.5rem;
   }
 }
+
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.typing-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-settle: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+
+  button, .credits a {
+    transition: background-color 140ms, color 140ms, opacity 140ms, scale 140ms var(--ease-settle);
+  }
+
+  button:enabled:active {
+    scale: 0.97;
+    transition-duration: 65ms;
+  }
+
+  .field, .composer form {
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+
+  .forward-icon, .emoji-trigger svg {
+    transition: transform 180ms var(--ease-settle);
+  }
+
+  @media (hover: hover) {
+    button:enabled:hover .forward-icon {
+      transform: translateX(3px);
+    }
+
+    .emoji-options button:hover {
+      scale: 1.12;
+    }
+  }
+
+  .panel-enter {
+    animation: panel-in 200ms var(--ease-settle);
+  }
+
+  [data-arrival] {
+    transform-origin: bottom left;
+    transition: transform 230ms var(--ease-settle), opacity 160ms ease-out;
+  }
+
+  [data-arrival="outgoing"] {
+    transform-origin: bottom right;
+  }
+
+  .send-feedback {
+    animation: send 300ms var(--ease-settle);
+  }
+
+  .typing-dots span {
+    animation: typing 1.1s ease-in-out infinite;
+  }
+
+  .typing-dots span:nth-child(2) { animation-delay: 120ms; }
+  .typing-dots span:nth-child(3) { animation-delay: 240ms; }
+
+  .emoji-trigger[aria-expanded="true"] svg {
+    transform: rotate(-15deg) scale(1.1);
+  }
+
+  .emoji-options {
+    transform-origin: 1.75rem bottom;
+  }
+
+  .message-dialog, .message-dialog::backdrop, .emoji-options {
+    transition: opacity 150ms ease-out, transform 180ms var(--ease-settle),
+      display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+
+  .message-dialog:not([open]), .emoji-options[hidden] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+    pointer-events: none;
+  }
+
+  .message-dialog:not([open])::backdrop {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @starting-style {
+    [data-arrival] {
+      opacity: 0;
+      transform: translateY(4px) scale(0.94);
+    }
+
+    .message-dialog[open], .emoji-options:not([hidden]) {
+      opacity: 0;
+      transform: translateY(8px) scale(0.95);
+    }
+
+    .message-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: scale(0.99); }
+}
+
+@keyframes typing {
+  0%, 40%, 100% { opacity: 0.55; transform: translateY(0); }
+  20% { opacity: 1; transform: translateY(-3px); }
+}
+
+@keyframes send {
+  35% { opacity: 0; transform: translate(7px, -7px) scale(0.8); }
+  36% { opacity: 0; transform: translate(-5px, 5px) scale(0.85); }
+}

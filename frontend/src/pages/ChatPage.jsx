@@ -331,9 +331,9 @@ export default function ChatPage() {
         )}
         {view === 'people' && <PeoplePage openChat={openChat} opening={opening} />}
         {activeChat && (
-          <section aria-labelledby="chat-title" className="flex min-h-44 flex-1 flex-col">
+          <section key={activeChat.id} aria-labelledby="chat-title" className="panel-enter flex min-h-44 flex-1 flex-col">
             <ChatHeader person={activePerson} onBack={() => setView('chats')} />
-            <div key={activeChat.id} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">
               <MessageHistory
                 conversationId={activeChat.id}
                 userId={user.id}

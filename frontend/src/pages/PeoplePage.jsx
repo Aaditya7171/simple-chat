@@ -20,7 +20,7 @@ function Profile({ userId, goBack, openChat, opening }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-xl px-4 py-3 text-center md:py-6" aria-labelledby="profile-title">
+    <section className="panel-enter mx-auto w-full max-w-xl px-4 py-3 text-center md:py-6" aria-labelledby="profile-title">
       <button
         className="text-button flex w-fit"
         type="button"
@@ -106,7 +106,7 @@ export default function PeoplePage({ openChat, opening }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-2xl px-4 pb-5 md:px-8 md:pt-7" aria-labelledby="people-title">
+    <section className="panel-enter mx-auto w-full max-w-2xl px-4 pb-5 md:px-8 md:pt-7" aria-labelledby="people-title">
       <h1 id="people-title" className="text-2xl font-bold tracking-tight">People</h1>
       <label className="relative mt-5 block">
         <Icon name="search" size={20} className="absolute top-3.5 left-3.5 text-muted" />
@@ -141,7 +141,7 @@ export default function PeoplePage({ openChat, opening }) {
                   <span className="block font-semibold">{person.name}</span>
                   <span className="block text-sm text-muted">{person.email}</span>
                 </span>
-                <Icon name="chevron" className="shrink-0 text-muted" />
+                <Icon name="chevron" className="forward-icon shrink-0 text-muted" />
               </button>
             </li>
           ))}

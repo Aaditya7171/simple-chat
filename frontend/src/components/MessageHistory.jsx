@@ -15,7 +15,7 @@ function sendLabel(message) {
   return 'Sent'
 }
 
-function MessageBubble({ message, userId, connected, onRetry, onMenu }) {
+function MessageBubble({ message, userId, connected, onRetry, onMenu, arriving }) {
   const outgoing = message.senderId === userId
   const unread = !message.deletedAt && message.receiverId === userId && !message.readAt
   const hold = useRef(null)
@@ -35,6 +35,7 @@ function MessageBubble({ message, userId, connected, onRetry, onMenu }) {
   return (
     <li className={'group flex items-center ' + (outgoing ? 'flex-row-reverse' : '')} data-unread-id={unread ? message.id : undefined}>
       <div
+        data-arrival={arriving ? (outgoing ? 'outgoing' : 'incoming') : undefined}
         className={'min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 md:max-w-[75%] ' + (outgoing ? 'rounded-br-md bg-accent text-white' : 'rounded-bl-md bg-slate-100')}
         onPointerDown={startHold}
         onPointerUp={cancelHold}
@@ -93,6 +94,10 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
   const followNewest = useRef(true)
   const requests = useRef(null)
   const historyRef = useRef(null)
+  const [initialLiveKeys] = useState(() => new Set(liveMessages.map(messageKey)))
+  const arrivals = useMemo(() => new Set(
+    liveMessages.map(messageKey).filter(key => !initialLiveKeys.has(key))
+  ), [liveMessages, initialLiveKeys])
   const messages = useMemo(() => (
     mergeMessages(history?.messages ?? [], liveMessages).map(item => {
       const message = visibleMessage(item, deletions)
@@ -246,6 +251,7 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
             <MessageBubble
               key={messageKey(message)}
               message={message}
+              arriving={arrivals.has(messageKey(message))}
               userId={userId}
               onMenu={setSelectedId}
               connected={connected}
@@ -254,7 +260,13 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
           ))}
         </ul>
       )}
-      {selected && <MessageMenu message={selected} onClose={() => setSelectedId(null)} />}
+      {selectedId && (
+        <MessageMenu
+          key={selectedId}
+          message={selected}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
     </div>
   )
 }
