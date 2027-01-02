@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import MessageComposer from '../components/MessageComposer.jsx'
 import MessageHistory from '../components/MessageHistory.jsx'
+import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
+import { useUserProfile } from '../hooks/useUserProfile.js'
 import { postJson, requestJson } from '../lib/api.js'
 import { mergeMessages } from '../lib/messages.js'
 import PeoplePage from './PeoplePage.jsx'
@@ -58,6 +60,24 @@ function ChatList({ chats, userId, activeId, selectChat, opening }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+function ChatHeader({ person }) {
+  const { online } = useUserProfile(person?.id)
+
+  return (
+    <div className="border-b border-black/15 pb-4">
+      <h1 id="chat-title" className="wrap-break-word text-3xl font-semibold tracking-tight">
+        {person?.name ?? 'Conversation'}
+      </h1>
+      {person && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <p className="min-w-0 wrap-anywhere">{person.email}</p>
+          <PresenceStatus online={online} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -210,19 +230,18 @@ export default function ChatPage() {
         {view === 'people' && <PeoplePage openChat={openChat} opening={opening} />}
         {activeChat && (
           <section aria-labelledby="chat-title" className="mt-8">
-            <div className="border-b border-black/15 pb-4">
-              <h1 id="chat-title" className="wrap-break-word text-3xl font-semibold tracking-tight">
-                {activePerson?.name ?? 'Conversation'}
-              </h1>
-              {activePerson && <p className="mt-2 wrap-break-word text-sm">{activePerson.email}</p>}
-            </div>
+            <ChatHeader person={activePerson} />
             <div key={activeChat.id}>
               <MessageHistory
                 conversationId={activeChat.id}
                 userId={user.id}
                 liveMessages={liveMessages[activeChat.id] ?? emptyMessages}
               />
-              <MessageComposer onSend={content => sendMessage(activeChat.id, content)} />
+              <MessageComposer
+                conversationId={activeChat.id}
+                peerId={activePerson?.id}
+                onSend={content => sendMessage(activeChat.id, content)}
+              />
             </div>
           </section>
         )}

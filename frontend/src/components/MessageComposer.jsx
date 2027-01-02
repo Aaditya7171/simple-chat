@@ -1,14 +1,21 @@
 import { useState } from 'react'
 import { useSocket } from '../context/SocketContext.jsx'
+import { useTyping } from '../hooks/useTyping.js'
 
-export default function MessageComposer({ onSend }) {
+export default function MessageComposer({ conversationId, peerId, onSend }) {
   const { connected } = useSocket()
+  const { peerTyping, updateTyping, stopTyping } = useTyping(conversationId, peerId)
   const [draft, setDraft] = useState('')
   const content = draft.trim()
+  const typingStatus = peerTyping ? 'Typing...' : ''
+  const status = connected ? typingStatus : 'Chat connection unavailable.'
 
   function submit(event) {
     event.preventDefault()
-    if (connected && content && onSend(content)) setDraft('')
+    if (connected && content && onSend(content)) {
+      stopTyping()
+      setDraft('')
+    }
   }
 
   function handleKeyDown(event) {
@@ -18,8 +25,15 @@ export default function MessageComposer({ onSend }) {
     }
   }
 
+  function changeDraft(event) {
+    const value = event.target.value
+    setDraft(value)
+    updateTyping(value)
+  }
+
   return (
     <div className="mt-2 border-t border-black/15 pt-3">
+      <p className="mb-1 min-h-5 text-sm text-black/70" role="status">{status}</p>
       <form className="flex items-end gap-2" onSubmit={submit}>
         <label htmlFor="message-draft" className="sr-only">Message</label>
         <textarea
@@ -29,7 +43,8 @@ export default function MessageComposer({ onSend }) {
           maxLength={4000}
           placeholder="Write a message"
           value={draft}
-          onChange={event => setDraft(event.target.value)}
+          onChange={changeDraft}
+          onBlur={stopTyping}
           onKeyDown={handleKeyDown}
         />
         <button
@@ -40,7 +55,6 @@ export default function MessageComposer({ onSend }) {
           Send
         </button>
       </form>
-      {!connected && <p className="mt-2 text-sm" role="status">Chat connection unavailable.</p>}
     </div>
   )
 }

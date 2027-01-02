@@ -1,33 +1,12 @@
 import { useEffect, useState } from 'react'
+import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
+import { useUserProfile } from '../hooks/useUserProfile.js'
 import { requestJson } from '../lib/api.js'
 
 function Profile({ userId, goBack, openChat, opening }) {
-  const { clearSession } = useSession()
-  const [profile, setProfile] = useState(null)
-  const [error, setError] = useState('')
+  const { profile, online, error } = useUserProfile(userId)
   const [openError, setOpenError] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadProfile() {
-      try {
-        const data = await requestJson('/api/users/' + encodeURIComponent(userId), { signal: controller.signal })
-        if (!controller.signal.aborted) setProfile(data.user)
-      } catch (error) {
-        if (controller.signal.aborted) return
-        if (error.status === 401) {
-          clearSession()
-        } else {
-          setError(error.code ? error.message : 'Could not load this profile.')
-        }
-      }
-    }
-
-    loadProfile()
-    return () => controller.abort()
-  }, [userId, clearSession])
 
   async function handleOpenChat() {
     setOpenError('')
@@ -56,9 +35,7 @@ function Profile({ userId, goBack, openChat, opening }) {
       {profile && (
         <div className="mt-3 space-y-2 text-sm">
           <p className="wrap-break-word">{profile.email}</p>
-          <p className={profile.online ? 'font-medium text-blue-700' : ''}>
-            {profile.online ? 'Online' : 'Offline'}
-          </p>
+          <p><PresenceStatus online={online} /></p>
           <button
             className="mt-4 min-h-11 rounded-md bg-blue-700 px-4 font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
             type="button"
