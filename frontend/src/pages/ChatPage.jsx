@@ -4,9 +4,10 @@ import MessageHistory from '../components/MessageHistory.jsx'
 import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
+import { useReceipts } from '../hooks/useReceipts.js'
 import { useUserProfile } from '../hooks/useUserProfile.js'
 import { postJson, requestJson } from '../lib/api.js'
-import { mergeMessages } from '../lib/messages.js'
+import { historyPath, mergeMessages } from '../lib/messages.js'
 import PeoplePage from './PeoplePage.jsx'
 
 const timestamp = new Intl.DateTimeFormat(undefined, {
@@ -83,7 +84,8 @@ function ChatHeader({ person }) {
 
 export default function ChatPage() {
   const { user, clearSession } = useSession()
-  const { socket } = useSocket()
+  const { socket, connected, connectionVersion } = useSocket()
+  const { statuses, confirmDelivered, confirmRead } = useReceipts(user.id)
   const [chats, setChats] = useState([])
   const [liveMessages, setLiveMessages] = useState({})
   const [loading, setLoading] = useState(true)
@@ -102,6 +104,7 @@ export default function ChatPage() {
       if (signal.aborted) return
       setChats(current => mergeChats(current, data.conversations))
       setError('')
+      return data.conversations
     } catch (error) {
       if (signal.aborted) return
       if (error.status === 401) clearSession()
@@ -117,6 +120,37 @@ export default function ChatPage() {
     loadChats(controller.signal)
     return () => controller.abort()
   }, [loadChats])
+
+  useEffect(() => {
+    if (!connected) return
+    const controller = new AbortController()
+    const { signal } = controller
+
+    async function recoverDeliveries() {
+      const conversations = await loadChats(signal)
+      if (!conversations || signal.aborted) return
+
+      try {
+        for (const chat of conversations) {
+          let before
+          do {
+            const page = await requestJson(historyPath(chat.id, { before, pendingDelivery: true }), { signal })
+            if (signal.aborted) return
+            await confirmDelivered(page.messages)
+            before = page.nextCursor
+          } while (before && !signal.aborted)
+          if (signal.aborted) return
+        }
+      } catch (error) {
+        if (signal.aborted) return
+        if (error.status === 401) clearSession()
+        else setError('Could not catch up on some messages.')
+      }
+    }
+
+    recoverDeliveries()
+    return () => controller.abort()
+  }, [connected, connectionVersion, loadChats, confirmDelivered, clearSession])
 
   const rememberMessage = useCallback((message) => {
     const { conversationId } = message
@@ -136,6 +170,7 @@ export default function ChatPage() {
   useEffect(() => {
     function receiveMessage(message) {
       rememberMessage(message)
+      confirmDelivered([message])
       if (!chats.some(chat => chat.id === message.conversationId)) {
         loadChats(requests.current?.signal)
       }
@@ -143,7 +178,7 @@ export default function ChatPage() {
 
     socket.on('message:new', receiveMessage)
     return () => socket.off('message:new', receiveMessage)
-  }, [socket, chats, loadChats, rememberMessage])
+  }, [socket, chats, loadChats, rememberMessage, confirmDelivered])
 
   function sendMessage(conversationId, content) {
     const signal = requests.current?.signal
@@ -236,6 +271,9 @@ export default function ChatPage() {
                 conversationId={activeChat.id}
                 userId={user.id}
                 liveMessages={liveMessages[activeChat.id] ?? emptyMessages}
+                statuses={statuses}
+                confirmDelivered={confirmDelivered}
+                confirmRead={confirmRead}
               />
               <MessageComposer
                 conversationId={activeChat.id}

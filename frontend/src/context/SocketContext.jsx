@@ -8,11 +8,13 @@ export function SocketProvider({ children }) {
   const { clearSession } = useSession()
   const [socket] = useState(() => io({ autoConnect: false, forceNew: true }))
   const [connected, setConnected] = useState(false)
+  const [connectionVersion, setConnectionVersion] = useState(0)
   const [onlineByUser, setOnlineByUser] = useState({})
 
   useEffect(() => {
     function handleConnect() {
       setConnected(true)
+      setConnectionVersion(current => current + 1)
     }
 
     function handleDisconnect(reason) {
@@ -52,7 +54,7 @@ export function SocketProvider({ children }) {
   }, [socket, clearSession])
 
   return (
-    <SocketContext.Provider value={{ socket, connected, onlineByUser }}>
+    <SocketContext.Provider value={{ socket, connected, connectionVersion, onlineByUser }}>
       {children}
     </SocketContext.Provider>
   )

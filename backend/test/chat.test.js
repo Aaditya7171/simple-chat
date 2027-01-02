@@ -222,3 +222,95 @@ test('typing clears on tab close and presence saves lastSeen after the final tab
   observer.disconnect()
   await waitForLastSeen(arjun.user.id)
 })
+
+test('receipts are recipient-only, persistent, and never regress', { timeout: 10000 }, async (t) => {
+  const maya = await register('Maya')
+  const arjun = await register('Arjun')
+  const devon = await register('Devon')
+  const conversationId = await openChat(maya, arjun)
+  const otherChat = await openChat(maya, devon)
+  const sender = await connectSocket(t, maya.cookie)
+  const outsider = await connectSocket(t, devon.cookie)
+
+  async function send(chat, content) {
+    const reply = await sender.timeout(5000).emitWithAck('message:send', {
+      conversationId: chat, clientMessageId: randomUUID(), content
+    })
+    assert.equal(reply.ok, true)
+    assert.equal(reply.message.deliveredAt, null)
+    assert.equal(reply.message.readAt, null)
+    return reply.message.id
+  }
+
+  const first = await send(conversationId, 'First offline message')
+  const second = await send(conversationId, 'Second offline message')
+  const other = await send(otherChat, 'Message for Devon')
+  const path = '/api/conversations/' + conversationId + '/messages'
+  const pending = await arjun.agent.get(path).query({ pendingDelivery: true, limit: 1 }).expect(200)
+  assert.deepEqual(pending.body.messages.map(message => message.id), [second])
+  const older = await arjun.agent.get(path)
+    .query({ pendingDelivery: true, before: pending.body.nextCursor }).expect(200)
+  assert.deepEqual(older.body.messages.map(message => message.id), [first])
+  await maya.agent.get(path).query({ pendingDelivery: true }).expect(200, { ok: true, messages: [], nextCursor: null })
+  await devon.agent.get(path).query({ pendingDelivery: true }).expect(403)
+
+  const recipient = await connectSocket(t, arjun.cookie)
+  const outsiderStatuses = []
+  outsider.on('message:status', status => outsiderStatuses.push(status))
+  const receipt = (socket, messageIds) => socket.timeout(5000).emitWithAck('message:delivered', { messageIds })
+  const read = (chat, messageIds) => recipient.timeout(5000).emitWithAck('message:read', { conversationId: chat, messageIds })
+
+  assert.equal((await receipt(sender, [first])).error.code, 'RECEIPT_ACCESS_DENIED')
+  assert.equal((await receipt(outsider, [first])).error.code, 'RECEIPT_ACCESS_DENIED')
+  assert.equal((await receipt(recipient, [first, other])).error.code, 'RECEIPT_ACCESS_DENIED')
+  assert.equal((await read(otherChat, [first])).error.code, 'RECEIPT_ACCESS_DENIED')
+  assert.equal((await receipt(recipient, ['invalid'])).error.code, 'INVALID_MESSAGE_IDS')
+  assert.equal((await Message.findById(first)).deliveredAt, null)
+
+  const [delivered, deliveredEvent] = await Promise.all([
+    receipt(recipient, [first]),
+    socketEvent(sender, 'message:status')
+  ])
+  const [firstStatus] = delivered.statuses
+  assert.equal(delivered.ok, true)
+  assert.deepEqual(deliveredEvent, firstStatus)
+  assert.equal(firstStatus.messageId, first)
+  assert.ok(Number.isFinite(Date.parse(firstStatus.deliveredAt)))
+  assert.equal(firstStatus.readAt, null)
+
+  const [readReply, readEvent] = await Promise.all([
+    read(conversationId, [first]),
+    socketEvent(sender, 'message:status')
+  ])
+  assert.equal(readReply.ok, true)
+  assert.deepEqual(readEvent, readReply.statuses[0])
+  assert.equal(readEvent.deliveredAt, firstStatus.deliveredAt)
+  assert.ok(Date.parse(readEvent.readAt) >= Date.parse(firstStatus.deliveredAt))
+  assert.deepEqual((await receipt(recipient, [first])).statuses, [readEvent])
+
+  const [readFirst] = (await read(conversationId, [second])).statuses
+  assert.ok(Number.isFinite(Date.parse(readFirst.readAt)))
+  assert.equal(readFirst.deliveredAt, readFirst.readAt)
+  assert.deepEqual((await read(conversationId, [second])).statuses, [readFirst])
+
+  const concurrent = await send(conversationId, 'Concurrent confirmations')
+  const results = await Promise.all([
+    receipt(recipient, [concurrent]),
+    read(conversationId, [concurrent])
+  ])
+  assert.ok(results.every(result => result.ok))
+  const [finalStatus] = (await receipt(recipient, [concurrent])).statuses
+  assert.ok(Number.isFinite(Date.parse(finalStatus.readAt)))
+  assert.ok(Date.parse(finalStatus.readAt) >= Date.parse(finalStatus.deliveredAt))
+  assert.deepEqual(outsiderStatuses, [])
+
+  const history = await maya.agent.get(path).expect(200)
+  const loaded = new Map(history.body.messages.map(message => [message.id, message]))
+  assert.equal(loaded.get(first).readAt, readEvent.readAt)
+  assert.equal(loaded.get(second).deliveredAt, readFirst.deliveredAt)
+  await arjun.agent.get(path).query({ pendingDelivery: true })
+    .expect(200, { ok: true, messages: [], nextCursor: null })
+
+  for (const socket of [sender, recipient, outsider]) socket.disconnect()
+  await Promise.all([maya, arjun, devon].map(account => waitForLastSeen(account.user.id)))
+})

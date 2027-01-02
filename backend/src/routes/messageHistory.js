@@ -40,6 +40,11 @@ export async function getMessageHistory(req, res) {
     return sendError(res, 400, 'INVALID_CURSOR', 'Use the cursor returned with message history.')
   }
 
+  const pendingDelivery = req.query.pendingDelivery
+  if (pendingDelivery !== undefined && pendingDelivery !== 'true') {
+    return sendError(res, 400, 'INVALID_DELIVERY_FILTER', 'Use pendingDelivery=true to fetch pending deliveries.')
+  }
+
   const conversation = await Conversation.findById(id).select('participants')
   if (!conversation) {
     return sendError(res, 404, 'CONVERSATION_NOT_FOUND', 'This conversation could not be found.')
@@ -49,6 +54,10 @@ export async function getMessageHistory(req, res) {
   }
 
   const filter = { conversationId: conversation._id }
+  if (pendingDelivery === 'true') {
+    filter.receiverId = req.user._id
+    filter.deliveredAt = null
+  }
   if (cursor) {
     filter.$or = [
       { createdAt: { $lt: cursor.createdAt } },

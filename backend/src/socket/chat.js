@@ -6,6 +6,7 @@ import { MAX_CLIENT_ID_LENGTH, MAX_CONTENT_LENGTH } from '../models/Message.js'
 import { User } from '../models/User.js'
 import { saveMessage } from '../services/messages.js'
 import { createPresence, userRoom } from './presence.js'
+import { registerReceipts } from './receipts.js'
 import { registerTyping } from './typing.js'
 
 const MAX_TIMEOUT_MS = 2_147_483_647
@@ -80,6 +81,7 @@ export function registerChatSockets(io, jwtSecret) {
     socket.join(sessionRoom(session.id))
     presence.track(socket, senderId)
     const stopTyping = registerTyping(socket, session)
+    registerReceipts(socket, session)
     disconnectAtExpiry(socket, session.expiresAt)
 
     socket.on('message:send', async (...args) => {
