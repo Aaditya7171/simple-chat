@@ -1,7 +1,6 @@
 import { useState } from 'react'
+import Icon from '../components/Icon.jsx'
 import { useSession } from '../context/SessionContext.jsx'
-
-const inputClass = 'mt-2 min-h-11 w-full rounded-md border border-black/25 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-blue-700'
 
 export default function AuthPage() {
   const { authenticate, restoreError } = useSession()
@@ -34,21 +33,21 @@ export default function AuthPage() {
 
   return (
     <section aria-labelledby="auth-title">
-      <h1 id="auth-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        {registering ? 'Create an account' : 'Sign in'}
+      <h1 id="auth-title" className="text-center text-3xl font-bold tracking-tight">
+        {registering ? 'Create an account' : 'Sign in to Simple Chat'}
       </h1>
       <form key={registering ? 'register' : 'login'} className="mt-8" onSubmit={submit}>
-        <fieldset className="space-y-4" disabled={submitting}>
+        <fieldset className="space-y-5" disabled={submitting}>
           {registering && (
-            <label className="block text-sm font-medium">
+            <label className="block text-sm font-semibold">
               Name
-              <input className={inputClass} name="name" autoComplete="name" maxLength={100} required />
+              <input className="field mt-2" name="name" autoComplete="name" maxLength={100} required />
             </label>
           )}
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-semibold">
             Email
             <input
-              className={inputClass}
+              className="field mt-2"
               name="email"
               type="email"
               autoComplete={registering ? 'email' : 'username'}
@@ -56,10 +55,10 @@ export default function AuthPage() {
               required
             />
           </label>
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-semibold">
             Password
             <input
-              className={inputClass}
+              className="field mt-2"
               name="password"
               type="password"
               autoComplete={registering ? 'new-password' : 'current-password'}
@@ -68,17 +67,18 @@ export default function AuthPage() {
           </label>
           {error && <p role="alert" className="text-sm">{error}</p>}
           <button
-            className="min-h-11 w-full rounded-md bg-blue-700 px-4 text-sm font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+            className="primary-button min-h-12 w-full text-base"
             type="submit"
           >
             {submitting ? pendingLabel : submitLabel}
+            {!submitting && <Icon name="next" />}
           </button>
         </fieldset>
       </form>
-      <p className="mt-5 text-sm">
+      <p className="mt-4 text-center text-sm text-muted">
         {registering ? 'Already have an account? ' : 'New to Simple Chat? '}
         <button
-          className="min-h-8 font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="text-button"
           type="button"
           disabled={submitting}
           onClick={switchMode}

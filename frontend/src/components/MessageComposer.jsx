@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import Icon from './Icon.jsx'
 import EmojiPicker from './EmojiPicker.jsx'
 import { useSocket } from '../context/SocketContext.jsx'
 import { useTyping } from '../hooks/useTyping.js'
@@ -44,16 +45,16 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
   }
 
   return (
-    <div className="shrink-0 border-t border-black/15 pt-1 md:pt-3">
-      <p className="mb-1 min-h-5 text-sm text-black/70" role="status">{status}</p>
-      <form className="flex items-end gap-2" onSubmit={submit}>
+    <div className="composer shrink-0 px-3 pb-3 md:px-7 md:pb-5">
+      <p className="mb-1 min-h-5 px-1 text-xs font-medium leading-5 text-muted" role="status">{status}</p>
+      <form className="flex items-end gap-1 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-xs has-[textarea:focus]:border-accent has-[textarea:focus]:ring-3 has-[textarea:focus]:ring-blue-100 md:gap-2" onSubmit={submit}>
         <EmojiPicker onSelect={insertEmoji} />
         <textarea
           ref={input}
           id="message-draft"
           aria-label="Message"
-          className="h-11 min-w-0 flex-1 resize-none rounded-md border border-black/25 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-blue-700 md:h-auto"
-          rows={2}
+          className="max-h-[min(8rem,28cqh)] min-h-11 min-w-0 flex-1 resize-none py-2.5 text-base leading-6 placeholder:text-slate-500 outline-none [field-sizing:content]"
+          rows={1}
           maxLength={4000}
           placeholder="Write a message"
           value={draft}
@@ -62,11 +63,12 @@ export default function MessageComposer({ conversationId, peerId, onSend }) {
           onKeyDown={handleKeyDown}
         />
         <button
-          className="min-h-11 rounded-md bg-blue-700 px-4 text-sm font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+          className="primary-button min-w-11 px-3 sm:px-5"
           type="submit"
           disabled={!connected || !content}
         >
-          Send
+          <span className="max-sm:sr-only">Send</span>
+          <Icon name="send" size={19} />
         </button>
       </form>
     </div>

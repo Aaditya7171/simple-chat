@@ -1,8 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
+import Avatar from './components/Avatar.jsx'
+import Icon from './components/Icon.jsx'
 import { useSession } from './context/SessionContext.jsx'
 import { SocketProvider } from './context/SocketContext.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
+
+function Footer() {
+  return (
+    <footer className="credits">
+      Built by{' '}
+      <a href="https://voidaditya.in/" target="_blank" rel="noopener noreferrer">
+        Aditya Tomar
+      </a>
+      {' for '}
+      <a href="https://clumpcoder.com/" target="_blank" rel="noopener noreferrer">
+        ClumpCoder
+      </a>
+      {'’s technical assessment.'}
+    </footer>
+  )
+}
 
 function Account() {
   const { user, signOut } = useSession()
@@ -36,24 +54,32 @@ function Account() {
   }
 
   return (
-    <main ref={container} className="chat-shell relative h-dvh overflow-clip bg-white px-4 py-2 text-black md:px-6 md:py-5">
-      <div className="mx-auto flex h-full w-full max-w-6xl flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-black/15 pb-2 md:pb-4">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-blue-700">Simple Chat</p>
-            <p className="mt-1 truncate text-sm">{user.name}</p>
+    <main ref={container} className="chat-shell relative h-dvh overflow-clip bg-white">
+      <div className="mx-auto flex h-full max-w-7xl flex-col">
+        <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line px-4 md:min-h-19 md:px-7">
+          <p className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight md:text-xl">
+            <img src="/simple-chat-logo.webp" width="36" height="36" alt="" />
+            Simple Chat
+          </p>
+          <div className="flex min-w-0 items-center gap-2 text-sm md:gap-3">
+            <Avatar name={user.name} className="size-8 text-xs" />
+            <p className="truncate font-medium" title={user.name}>{user.name}</p>
+            <span className="hidden h-5 w-px bg-line sm:block" />
+            <button
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl font-medium text-muted hover:bg-slate-50 hover:text-ink sm:px-3"
+              type="button"
+              title="Sign out"
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
+              <Icon name="logout" />
+              <span className="max-sm:sr-only">{signingOut ? 'Signing out' : 'Sign out'}</span>
+            </button>
           </div>
-          <button
-            className="min-h-11 shrink-0 rounded-md border border-blue-700 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            {signingOut ? 'Signing out' : 'Sign out'}
-          </button>
         </header>
-        {error && <p className="mt-3 text-sm" role="alert">{error}</p>}
+        {error && <p className="px-4 py-2 text-sm" role="alert">{error}</p>}
         <ChatPage />
+        <Footer />
       </div>
     </main>
   )
@@ -70,11 +96,12 @@ export default function App() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-white px-6 py-10 text-black">
-      <div className="w-full max-w-sm">
-        <p className="mb-3 text-sm font-semibold text-blue-700">Simple Chat</p>
-        {loading ? <p role="status">Checking your session</p> : <AuthPage />}
+    <main className="flex min-h-dvh flex-col items-center justify-between px-5">
+      <div className="my-auto w-full max-w-sm py-10">
+        <img src="/simple-chat-logo.webp" alt="Simple Chat" width="64" height="64" className="mx-auto mb-5" />
+        {loading ? <p className="text-center text-muted" role="status">Checking your session</p> : <AuthPage />}
       </div>
+      <Footer />
     </main>
   )
 }

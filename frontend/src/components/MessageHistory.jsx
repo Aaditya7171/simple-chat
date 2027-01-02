@@ -4,16 +4,9 @@ import { useSocket } from '../context/SocketContext.jsx'
 import { useVisibleReceipts } from '../hooks/useVisibleReceipts.js'
 import { requestJson } from '../lib/api.js'
 import { compareMessages, historyPath, mergeMessages, messageKey, messageText, visibleMessage } from '../lib/messages.js'
+import Icon from './Icon.jsx'
 import MessageMenu from './MessageMenu.jsx'
-
-const timestamp = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit'
-})
-
-const actionClass = 'min-h-11 text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60'
+import MessageTime from './MessageTime.jsx'
 
 function sendLabel(message) {
   if (message.sendState) return message.sendState
@@ -42,17 +35,22 @@ function MessageBubble({ message, userId, connected, onRetry, onMenu }) {
   return (
     <li className={'group flex items-center ' + (outgoing ? 'flex-row-reverse' : '')} data-unread-id={unread ? message.id : undefined}>
       <div
-        className={'min-w-0 max-w-[85%] rounded-lg px-3 py-2 ' + (outgoing ? 'bg-blue-700 text-white' : 'bg-black/5 text-black')}
+        className={'min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 md:max-w-[75%] ' + (outgoing ? 'rounded-br-md bg-accent text-white' : 'rounded-bl-md bg-slate-100')}
         onPointerDown={startHold}
         onPointerUp={cancelHold}
         onPointerCancel={cancelHold}
         onPointerLeave={cancelHold}
       >
         <span className="sr-only">{outgoing ? 'Sent message' : 'Received message'}</span>
-        <p className={'wrap-anywhere whitespace-pre-wrap text-sm leading-6 ' + (message.deletedAt ? 'italic' : '')}>{messageText(message, userId)}</p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs">
-          <time dateTime={message.createdAt}>{timestamp.format(new Date(message.createdAt))}</time>
-          {outgoing && !message.deletedAt && <span aria-live="polite">{sendLabel(message)}</span>}
+        <p className={'wrap-anywhere whitespace-pre-wrap text-[15px] leading-5.5 ' + (message.deletedAt ? 'italic' : '')}>{messageText(message, userId)}</p>
+        <div className={'mt-1 flex flex-wrap items-center gap-x-2 text-xs ' + (outgoing ? 'justify-end text-blue-50' : 'text-muted')}>
+          <MessageTime value={message.createdAt} />
+          {outgoing && !message.deletedAt && (
+            <span className="inline-flex items-center gap-1" aria-live="polite">
+              {!message.sendState && <Icon name={message.deliveredAt || message.readAt ? 'checks' : 'check'} size={16} />}
+              {sendLabel(message)}
+            </span>
+          )}
           {outgoing && message.sendState === 'Unconfirmed' && (
             <button
               type="button"
@@ -69,7 +67,7 @@ function MessageBubble({ message, userId, connected, onRetry, onMenu }) {
         <button
           type="button"
           aria-label="Message options"
-          className="size-11 shrink-0 rounded-md text-black/70 hover:bg-blue-50 pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          className="size-11 shrink-0 rounded-full text-lg leading-none text-muted hover:bg-blue-50 pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           onClick={() => onMenu(message.id)}
         >
           &hellip;
@@ -224,19 +222,19 @@ export default function MessageHistory({ conversationId, userId, liveMessages, d
       aria-label="Message history"
       tabIndex={0}
       onScroll={handleScroll}
-      className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain rounded-sm py-2 pr-2 [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-blue-700"
+      className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-5 pb-1 [overflow-anchor:none] focus-visible:-outline-offset-2 md:px-7"
     >
       {error && (
         <div className="mb-3">
           <p className="text-sm" role="alert">{error}</p>
-          <button className={actionClass} type="button" onClick={retryNewest}>Try again</button>
+          <button className="text-button" type="button" onClick={retryNewest}>Try again</button>
         </div>
       )}
-      {!history && !error && <p className="mb-3 text-sm" role="status">Loading messages</p>}
-      {history && messages.length === 0 && <p className="text-sm">No messages yet.</p>}
+      {!history && !error && <p className="mb-3 text-center text-sm text-muted" role="status">Loading messages</p>}
+      {history && messages.length === 0 && <p className="grid h-full place-items-center text-sm text-muted">No messages yet.</p>}
       {history?.nextCursor && (
         <div className="mb-3 text-center">
-          <button className={actionClass} type="button" onClick={loadOlder} disabled={loadingOlder || refreshing}>
+          <button className="text-button" type="button" onClick={loadOlder} disabled={loadingOlder || refreshing}>
             {loadingOlder ? 'Loading older messages' : 'Load older messages'}
           </button>
           {olderError && <p className="text-sm" role="alert">{olderError}</p>}

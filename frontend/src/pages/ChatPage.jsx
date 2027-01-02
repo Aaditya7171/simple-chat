@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import Icon from '../components/Icon.jsx'
+import MessageTime from '../components/MessageTime.jsx'
 import MessageComposer from '../components/MessageComposer.jsx'
 import MessageHistory from '../components/MessageHistory.jsx'
 import PresenceStatus from '../components/PresenceStatus.jsx'
@@ -11,14 +14,6 @@ import { postJson, requestJson } from '../lib/api.js'
 import { historyPath, mergeMessages, messageText, visibleMessage } from '../lib/messages.js'
 import PeoplePage from './PeoplePage.jsx'
 
-const timestamp = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit'
-})
-
-const navigationClass = 'min-h-11 text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60'
 const emptyMessages = []
 
 function otherParticipant(chat, userId) {
@@ -43,51 +38,80 @@ function ChatList({ chats, userId, activeId, selectChat, opening, deletions }) {
   const counts = useUnreadCounts()
 
   return (
-    <ul className="mt-3 divide-y divide-black/15" role="list">
-      {chats.map(chat => (
-        <li key={chat.id}>
-          <button
-            className={'w-full rounded-sm px-3 py-3 text-left text-sm hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-700 ' + (chat.id === activeId ? 'bg-blue-50' : '')}
-            type="button"
-            aria-current={chat.id === activeId ? 'true' : undefined}
-            onClick={() => selectChat(chat.id)}
-            disabled={opening}
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="min-w-0 truncate font-semibold">{otherParticipant(chat, userId)?.name ?? 'Conversation'}</span>
-              <time className="shrink-0 text-xs text-black/70" dateTime={chat.lastMessage?.createdAt ?? chat.createdAt}>
-                {timestamp.format(new Date(chat.lastMessage?.createdAt ?? chat.createdAt))}
-              </time>
-            </span>
-            <span className="mt-1 flex items-center justify-between gap-2">
-              <span className="truncate text-black/75">{messageText(visibleMessage(chat.lastMessage, deletions), userId)}</span>
-              {counts[chat.id] > 0 && (
-                <span className="min-w-5 shrink-0 rounded-full bg-blue-700 px-1.5 text-center text-xs font-semibold leading-5 text-white">
-                  {counts[chat.id]}<span className="sr-only"> unread</span>
+    <ul className="relative min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-y-contain px-3 pb-3" role="list">
+      {chats.map(chat => {
+        const name = otherParticipant(chat, userId)?.name ?? 'Conversation'
+        const preview = visibleMessage(chat.lastMessage, deletions)
+        const unread = counts[chat.id] > 0
+
+        return (
+          <li key={chat.id}>
+            <button
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-3.5 text-left text-sm hover:bg-slate-50 aria-current:bg-blue-50"
+              type="button"
+              aria-current={chat.id === activeId ? 'true' : undefined}
+              onClick={() => selectChat(chat.id)}
+              disabled={opening}
+            >
+              <Avatar name={name} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[15px] font-semibold">{name}</span>
+                  <span className={unread ? 'font-medium text-accent' : 'text-muted'}>
+                    <MessageTime value={chat.lastMessage?.createdAt ?? chat.createdAt} compact />
+                  </span>
                 </span>
-              )}
-            </span>
-          </button>
-        </li>
-      ))}
+                <span className="mt-1 flex items-center justify-between gap-2">
+                  <span className={'truncate ' + (unread ? 'font-medium' : 'text-muted')}>
+                    {preview?.senderId === userId && !preview.deletedAt && 'You: '}
+                    {messageText(preview, userId)}
+                  </span>
+                  {unread && (
+                    <span className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-white">
+                      {counts[chat.id]}<span className="sr-only"> unread</span>
+                    </span>
+                  )}
+                </span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
-function ChatHeader({ person }) {
+function ChatHeader({ person, onBack }) {
   const { online } = useUserProfile(person?.id)
 
   return (
-    <div className="chat-header shrink-0 border-b border-black/15 pb-2 md:pb-4">
-      <h1 id="chat-title" className="truncate text-xl font-semibold tracking-tight md:text-3xl">
-        {person?.name ?? 'Conversation'}
-      </h1>
-      {person && (
-        <div className="flex items-center gap-3 text-sm md:mt-2">
-          <p className="truncate">{person.email}</p>
-          <PresenceStatus online={online} />
-        </div>
-      )}
+    <div className="chat-header flex min-h-17 shrink-0 items-center gap-2 border-b border-line pr-4 md:min-h-21 md:gap-3 md:px-7">
+      <button type="button" aria-label="Back to chats" className="grid size-11 shrink-0 place-items-center rounded-xl text-accent hover:bg-blue-50 md:hidden" onClick={onBack}>
+        <Icon name="back" size={22} />
+      </button>
+      {person && <Avatar name={person.name} className="size-10 text-sm md:size-11" />}
+      <div className="min-w-0 flex-1">
+        <h1 id="chat-title" className="truncate font-semibold tracking-tight md:text-lg">
+          {person?.name ?? 'Conversation'}
+        </h1>
+        {person && <p className="truncate text-xs text-muted md:text-sm" title={person.email}>{person.email}</p>}
+      </div>
+      {person && <PresenceStatus online={online} />}
+    </div>
+  )
+}
+
+function ChatPrompt({ hasChats, onBrowse }) {
+  return (
+    <div className="m-auto flex flex-col items-center px-6 py-8 text-center">
+      <img src="/simple-chat-logo.webp" width="86" height="86" alt="" className="mb-5" />
+      <h2 className="text-2xl font-bold tracking-tight">{hasChats ? 'Your conversations' : 'Start a conversation'}</h2>
+      <p className="mt-2 text-sm leading-6 text-muted">
+        {hasChats ? 'Choose a chat or find someone new.' : 'Find someone by name or email to send your first message.'}
+      </p>
+      <button className="primary-button mt-6" type="button" onClick={onBrowse}>
+        <Icon name="people" /> Browse people
+      </button>
     </div>
   )
 }
@@ -267,41 +291,48 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-1 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <aside aria-labelledby="chats-title" className={(view === 'chats' ? '' : 'hidden ') + 'relative min-h-0 min-w-0 overflow-y-auto overscroll-y-contain pt-6 md:block md:border-r md:border-black/15 md:pr-5'}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="chats-title" className="text-2xl font-semibold tracking-tight">Chats</h2>
+    <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-1 border-b border-line md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <aside aria-labelledby="chats-title" className={(view === 'chats' ? 'flex ' : 'hidden ') + 'min-h-0 min-w-0 flex-col md:flex md:border-r md:border-line'}>
+        <div className="flex min-h-18 shrink-0 items-center justify-between gap-3 px-5 md:min-h-21 md:px-6">
+          <h2 id="chats-title" className="text-2xl font-bold tracking-tight">Chats</h2>
           <button
-            className={navigationClass}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-50 px-3.5 text-sm font-semibold text-accent hover:bg-blue-100"
             type="button"
             onClick={() => setView('people')}
             disabled={opening}
           >
-            People
+            <Icon name="people" /> People
           </button>
         </div>
-        {loading && <p className="mt-4 text-sm" role="status">Loading chats</p>}
-        {error && <p className="mt-4 text-sm" role="alert">{error}</p>}
-        {!loading && !error && chats.length === 0 && <p className="mt-4 text-sm">No conversations yet.</p>}
+        {loading && <p className="px-6 text-sm text-muted" role="status">Loading chats</p>}
+        {error && <p className="px-6 text-sm" role="alert">{error}</p>}
+        {!loading && !error && chats.length === 0 && (
+          <>
+            <p className="hidden px-6 py-2 text-sm text-muted md:block">No conversations yet.</p>
+            <div className="my-auto overflow-y-auto md:hidden">
+              <ChatPrompt hasChats={false} onBrowse={() => setView('people')} />
+            </div>
+          </>
+        )}
         {chats.length > 0 && (
           <ChatList chats={chats} userId={user.id} activeId={activeChat?.id} selectChat={selectChat} opening={opening} deletions={deletions} />
         )}
       </aside>
-      <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'relative min-h-0 min-w-0 flex-col overflow-y-auto overscroll-y-contain md:flex md:pl-8'}>
-        {view !== 'chats' && (
+      <div className={(view === 'chats' ? 'hidden ' : 'flex ') + 'relative min-h-0 min-w-0 flex-col overflow-y-auto overscroll-y-contain md:flex'}>
+        {view === 'people' && (
           <button
-            className={'shrink-0 self-start md:hidden ' + navigationClass}
+            className="text-button m-2 shrink-0 self-start px-2 md:hidden"
             type="button"
             onClick={() => setView('chats')}
             disabled={opening}
           >
-            Back to chats
+            <Icon name="back" /> Back to chats
           </button>
         )}
         {view === 'people' && <PeoplePage openChat={openChat} opening={opening} />}
         {activeChat && (
-          <section aria-labelledby="chat-title" className="chat-panel flex min-h-44 flex-1 flex-col md:mt-4">
-            <ChatHeader person={activePerson} />
+          <section aria-labelledby="chat-title" className="flex min-h-44 flex-1 flex-col">
+            <ChatHeader person={activePerson} onBack={() => setView('chats')} />
             <div key={activeChat.id} className="flex min-h-0 flex-1 flex-col">
               <MessageHistory
                 conversationId={activeChat.id}
@@ -321,7 +352,7 @@ export default function ChatPage() {
             </div>
           </section>
         )}
-        {view === 'chats' && <p className="mt-8 text-sm">Select a chat or open People to start one.</p>}
+        {view === 'chats' && !loading && <ChatPrompt hasChats={chats.length > 0} onBrowse={() => setView('people')} />}
       </div>
     </div>
   )

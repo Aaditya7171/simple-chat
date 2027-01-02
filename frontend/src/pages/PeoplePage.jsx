@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import Icon from '../components/Icon.jsx'
 import PresenceStatus from '../components/PresenceStatus.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useUserProfile } from '../hooks/useUserProfile.js'
@@ -18,30 +20,32 @@ function Profile({ userId, goBack, openChat, opening }) {
   }
 
   return (
-    <section className="mt-6" aria-labelledby="profile-title">
+    <section className="mx-auto w-full max-w-xl px-4 py-3 text-center md:py-6" aria-labelledby="profile-title">
       <button
-        className="min-h-11 text-sm font-medium text-blue-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        className="text-button flex w-fit"
         type="button"
         onClick={goBack}
         disabled={opening}
       >
-        Back to people
+        <Icon name="back" /> Back to people
       </button>
-      <h1 id="profile-title" className="mt-4 wrap-break-word text-3xl font-semibold tracking-tight">
+      {profile && <Avatar name={profile.name} className="mt-10 size-20 text-2xl" />}
+      <h1 id="profile-title" className="mt-4 wrap-anywhere text-2xl font-bold tracking-tight">
         {profile ? profile.name : 'Profile'}
       </h1>
       {error && <p className="mt-4 text-sm" role="alert">{error}</p>}
       {!profile && !error && <p className="mt-4 text-sm" role="status">Loading profile</p>}
       {profile && (
-        <div className="mt-3 space-y-2 text-sm">
-          <p className="wrap-break-word">{profile.email}</p>
+        <div className="mt-1 space-y-2 text-sm text-muted">
+          <p className="wrap-anywhere">{profile.email}</p>
           <p><PresenceStatus online={online} /></p>
           <button
-            className="mt-4 min-h-11 rounded-md bg-blue-700 px-4 font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:opacity-60"
+            className="primary-button mt-5"
             type="button"
             onClick={handleOpenChat}
             disabled={opening}
           >
+            <Icon name="chat" />
             {opening ? 'Opening chat' : 'Open chat'}
           </button>
           {openError && <p role="alert">{openError}</p>}
@@ -102,18 +106,20 @@ export default function PeoplePage({ openChat, opening }) {
   }
 
   return (
-    <section className="mt-8" aria-labelledby="people-title">
-      <h1 id="people-title" className="text-3xl font-semibold tracking-tight">People</h1>
-      <label htmlFor="people-search" className="sr-only">Search by name or email</label>
-      <input
-        id="people-search"
-        className="mt-5 min-h-11 w-full rounded-md border border-black/25 px-3 text-base focus-visible:outline-2 focus-visible:outline-blue-700"
-        type="search"
-        placeholder="Search by name or email"
-        maxLength={254}
-        value={search}
-        onChange={changeSearch}
-      />
+    <section className="mx-auto w-full max-w-2xl px-4 pb-5 md:px-8 md:pt-7" aria-labelledby="people-title">
+      <h1 id="people-title" className="text-2xl font-bold tracking-tight">People</h1>
+      <label className="relative mt-5 block">
+        <Icon name="search" size={20} className="absolute top-3.5 left-3.5 text-muted" />
+        <input
+          aria-label="Search by name or email"
+          className="field pl-11"
+          type="search"
+          placeholder="Search by name or email"
+          maxLength={254}
+          value={search}
+          onChange={changeSearch}
+        />
+      </label>
       {error && <p className="mt-5 text-sm" role="alert">{error}</p>}
       {!people && !error && <p className="mt-5 text-sm" role="status">Loading people</p>}
       {people?.length === 0 && (
@@ -122,16 +128,20 @@ export default function PeoplePage({ openChat, opening }) {
         </p>
       )}
       {people?.length > 0 && (
-        <ul className="mt-4 divide-y divide-black/15 border-b border-black/15" role="list">
+        <ul className="mt-4 divide-y divide-line" role="list">
           {people.map(person => (
             <li key={person.id}>
               <button
-                className="w-full rounded-sm px-2 py-3 text-left hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-700"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left hover:bg-blue-50"
                 type="button"
                 onClick={() => setSelectedUserId(person.id)}
               >
-                <span className="block wrap-break-word font-medium">{person.name}</span>
-                <span className="mt-1 block wrap-break-word text-sm">{person.email}</span>
+                <Avatar name={person.name} />
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  <span className="block font-semibold">{person.name}</span>
+                  <span className="block text-sm text-muted">{person.email}</span>
+                </span>
+                <Icon name="chevron" className="shrink-0 text-muted" />
               </button>
             </li>
           ))}
